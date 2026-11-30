@@ -19,22 +19,18 @@ export function confirmationParameters(booking) {
   ].map(value => String(value ?? 'Not provided').replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, ' ').trim() || 'Not provided');
 }
 
-export async function sendPaidBookingWhatsapp(store, whatsapp, id) {
-  const booking = await store.getBooking(id);
-  if (!booking || booking.status !== 'PAID' || booking.booking_status === 'CANCELLED' || booking.whatsapp_opt_in !== true) {
-    return { skipped: true };
-  }
+export async function sendBookingWhatsapp(store, whatsapp, booking, kind) {
   whatsapp.assertReady();
-  if (!await store.claimWhatsappConfirmation(booking.id)) {
-    const existing = await store.getWhatsappConfirmation(booking.id);
+  if (!await store.claimWhatsappConfirmation(booking.id, kind)) {
+    const existing = await store.getWhatsappConfirmation(booking.id, kind);
     return { status: existing?.status ?? 'UNKNOWN', duplicate: true };
   }
   try {
     const messageId = await whatsapp.sendConfirmation(booking);
-    await store.finishWhatsappConfirmation(booking.id, 'ACCEPTED', messageId);
+    await store.finishWhatsappConfirmation(booking.id, 'ACCEPTED', messageId, kind);
     return { status: 'ACCEPTED' };
   } catch {
-    await store.finishWhatsappConfirmation(booking.id, 'UNKNOWN', null);
+    await store.finishWhatsappConfirmation(booking.id, 'UNKNOWN', null, kind);
     return { status: 'UNKNOWN' };
   }
 }
@@ -94,9 +90,10 @@ export function whatsappRoutes({ vehicleStore: store, adminApiKey, adminAuth, wh
         return sendError(req, res, 400, 'INVALID_INPUT', 'The stored customer phone must use international format.');
       }
       whatsapp.assertReady();
-      const claimed = await store.claimWhatsappConfirmation(booking.id);
+      const kind = booking.status === 'PAID' ? 'payment' : 'booking';
+      const claimed = await store.claimWhatsappConfirmation(booking.id, kind);
       if (!claimed) {
-        const existing = await store.getWhatsappConfirmation(booking.id);
+        const existing = await store.getWhatsappConfirmation(booking.id, kind);
         if (existing?.status === 'ACCEPTED') {
           return res.json({ success: true, status: 'ACCEPTED', message_id: existing.message_id, duplicate: true });
         }
@@ -104,10 +101,10 @@ export function whatsappRoutes({ vehicleStore: store, adminApiKey, adminAuth, wh
       }
       try {
         const messageId = await whatsapp.sendConfirmation(booking);
-        await store.finishWhatsappConfirmation(booking.id, 'ACCEPTED', messageId);
+        await store.finishWhatsappConfirmation(booking.id, 'ACCEPTED', messageId, kind);
         return res.status(202).json({ success: true, status: 'ACCEPTED', message_id: messageId });
       } catch {
-        await store.finishWhatsappConfirmation(booking.id, 'UNKNOWN', null);
+        await store.finishWhatsappConfirmation(booking.id, 'UNKNOWN', null, kind);
         return sendError(req, res, 502, 'WHATSAPP_SEND_UNCERTAIN', 'Message acceptance could not be confirmed. Check Twilio delivery records before attempting any resend.');
       }
     } catch (err) {

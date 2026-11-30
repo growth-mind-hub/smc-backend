@@ -4,13 +4,21 @@ import { validateCheckout, normalizeCheckout } from './checkout.validation.js';
 import { calculateQuote, applyDistancePricing } from '../add-ons/quote.js';
 import { requireAdmin } from '../../middleware/admin.js';
 import { sendError } from '../../middleware/errors.js';
+import { notifyBooking } from './booking-confirmations.js';
 
 const statuses = ['NEW', 'CONFIRMED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+const bookingStatusFilters = new Map([
+  ['pending', ['NEW']],
+  ['confirmed', ['CONFIRMED']],
+  ['in_progress', ['ASSIGNED', 'IN_PROGRESS']],
+  ['completed', ['COMPLETED']],
+  ['cancelled', ['CANCELLED']],
+]);
 const validId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
   || /^(?:SMC|BK)\d{11,}$/.test(value);
 const invalid = (req, res, message) => sendError(req, res, 400, 'INVALID_INPUT', message);
 
-export function bookingAdminRoutes({ vehicleStore: store, adminApiKey, adminAuth, distanceProvider }) {
+export function bookingAdminRoutes({ vehicleStore: store, adminApiKey, adminAuth, distanceProvider, mailer, whatsapp, logger }) {
   const router = Router();
   const authorize = requireAdmin(adminApiKey, adminAuth);
   router.use('/bookings', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
@@ -54,13 +62,21 @@ export function bookingAdminRoutes({ vehicleStore: store, adminApiKey, adminAuth
     }
   });
   router.get('/bookings', authorize, async (req, res) => {
-    const { limit = '50', offset = '0' } = req.query;
-    if (Object.keys(req.query).some(key => !['limit', 'offset'].includes(key))
+    const { limit = '50', offset = '0', status } = req.query;
+    if (Object.keys(req.query).some(key => !['limit', 'offset', 'status'].includes(key))
       || typeof limit !== 'string' || !/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 100
       || typeof offset !== 'string' || !/^\d+$/.test(offset) || !Number.isSafeInteger(Number(offset))) {
       return invalid(req, res, 'Use limit from 1 to 100 and a nonnegative integer offset.');
     }
-    return res.json({ bookings: await store.listBookings(Number(limit), Number(offset)) });
+    const matchingStatuses = bookingStatusFilters.get(status);
+    if (status !== undefined && !matchingStatuses) {
+      return invalid(req, res, 'Use status pending, confirmed, in_progress, completed or cancelled.');
+    }
+    const [bookings, summary] = await Promise.all([
+      store.listBookings(Number(limit), Number(offset), matchingStatuses),
+      store.countBookingsByStatus(),
+    ]);
+    return res.json({ bookings, summary });
   });
   router.get('/bookings/:id', authorize, async (req, res) => {
     if (!validId(req.params.id)) { return invalid(req, res, 'Use a booking UUID or booking number.'); }
@@ -71,6 +87,16 @@ export function bookingAdminRoutes({ vehicleStore: store, adminApiKey, adminAuth
     if (!validId(req.params.id)) { return invalid(req, res, 'Use a booking UUID or booking number.'); }
     const deleted = await store.deleteBooking(req.params.id);
     return deleted ? res.status(204).end() : sendError(req, res, 404, 'NOT_FOUND', 'Booking not found.');
+  });
+  router.post('/bookings/:id/paynow-paid', authorize, async (req, res) => {
+    if (!validId(req.params.id)) { return invalid(req, res, 'Use a booking UUID or booking number.'); }
+    const booking = await store.markPaynowPaid(req.params.id);
+    if (!booking) {
+      if (!await store.getBooking(req.params.id)) { return sendError(req, res, 404, 'NOT_FOUND', 'Booking not found.'); }
+      return sendError(req, res, 409, 'BOOKING_NOT_PAYABLE', 'An active PayNow booking is required.');
+    }
+    await notifyBooking({ store, mailer, whatsapp, logger, requestId: req.requestId }, booking, 'payment');
+    return res.json({ booking });
   });
   router.patch('/bookings/:id', authorize, async (req, res) => {
     if (!validId(req.params.id)) { return invalid(req, res, 'Use a booking UUID or booking number.'); }
@@ -87,6 +113,11 @@ export function bookingAdminRoutes({ vehicleStore: store, adminApiKey, adminAuth
     }
     const update = { ...body };
     const booking = await store.updateBooking(req.params.id, update);
+    if (update.booking_status === 'CONFIRMED' && (booking?.payment_method === 'PAYNOW' ||
+      (booking?.payment_method === 'STRIPE' && booking.status === 'PAID'))) {
+      await notifyBooking({ store, mailer, whatsapp, logger, requestId: req.requestId }, booking,
+        booking.status === 'PAID' ? 'payment' : 'booking');
+    }
     return booking ? res.json({ booking }) : sendError(req, res, 404, 'NOT_FOUND', 'Booking not found.');
   });
   return router;

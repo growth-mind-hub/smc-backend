@@ -1,0 +1,1 @@
+ALTER TABLE bookings ADD COLUMN pickup_time TIME WITHOUT TIME ZONE;

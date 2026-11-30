@@ -1,7 +1,7 @@
 import { sendError } from '../../middleware/errors.js';
 import { validateVehicleUpdate, validateService, validatePrice } from './admin.validation.js';
 
-export function adminController(store) {
+export function adminController(store, cleanupImages) {
   const invalid = (req, res, details) => sendError(req, res, 400, 'INVALID_INPUT', 'Check the submitted details.', details);
   const handle = handler => async (req, res, next) => {
     try { return await handler(req, res); }
@@ -42,6 +42,23 @@ export function adminController(store) {
       if (!vehicle) { return sendError(req, res, 404, 'NOT_FOUND', 'Vehicle not found.'); }
       return res.json({ vehicle });
     }),
+    deleteVehicle: async (req, res, next) => {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+        return sendError(req, res, 404, 'NOT_FOUND', 'Vehicle not found.');
+      }
+      try {
+        const imageUrls = await store.deleteVehicle(id);
+        if (!imageUrls) { return sendError(req, res, 404, 'NOT_FOUND', 'Vehicle not found.'); }
+        await cleanupImages(imageUrls);
+        return res.status(204).end();
+      } catch (err) {
+        if (err.code === '23503') {
+          return sendError(req, res, 409, 'VEHICLE_IN_USE', 'This vehicle is referenced by existing records. Set its status to inactive.');
+        }
+        return next(err);
+      }
+    },
     setPrice: handle(async (req, res) => {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id < 1 || id > 2147483647) { return sendError(req, res, 404, 'NOT_FOUND', 'Vehicle not found.'); }

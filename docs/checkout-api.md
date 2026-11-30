@@ -57,6 +57,8 @@ Set `Content-Type: application/json`. No admin token is needed. Set `Idempotency
   },
   "vehicle_id": 3,
   "service_id": 1,
+  "booking_date": "2026-12-05",
+  "pickup_time": "14:30",
   "pickup": { "address": "Changi Airport Terminal 1" },
   "drop": { "address": "Marina Bay Sands" },
   "add_ons": [
@@ -68,7 +70,7 @@ Set `Content-Type: application/json`. No admin token is needed. Set `Idempotency
 }
 ```
 
-Use actual catalog IDs. Phone must start with `+` followed by 7 to 15 digits. Email must be valid; name must contain 1 to 150 characters. Unknown fields are rejected. Do not send `amount`, `currency`, prices, distance or surcharge: they return 400. Hourly services also require `hours`, meeting the configured minimum. Other quote validations continue to apply.
+Use actual catalog IDs. The optional `booking_date` is the requested pickup date in `YYYY-MM-DD` format. Checkout and admin booking reads return the date or `null` when it was omitted. Phone must start with `+` followed by 7 to 15 digits. Email must be valid and the name must contain 1 to 150 characters. Unknown fields such as `amount` and `currency` return 400. Hourly services also require `hours`, meeting the configured minimum.
 
 An $80 vehicle, 29.4 km route, $20 Meet & Greet, $20 Baby Seat and two $10 stops total **$145**, not $125. Actual Google distance and database rates determine the amount. Stripe checkout currently accepts SGD totals from $0.50 to $999,999.99 and offers card payments.
 

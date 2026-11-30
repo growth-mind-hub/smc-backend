@@ -4,11 +4,55 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { bookingRepository } from '../src/modules/bookings/booking.repository.js';
 
+test('PayNow booking and paid notifications each send once per channel', async () => {
+  const booking = { id: 'a181390c-b26b-4718-a634-3edfdd3d3cbe', booking_number: 'BK20261003001',
+    payment_method: 'PAYNOW', status: 'PENDING_PAYMENT', booking_status: 'NEW' };
+  const claims = new Set();
+  const sent = [];
+  const provider = channel => ({ assertReady() {}, async sendConfirmation(actual) {
+    sent.push(`${channel}:${actual.status}`);
+    return channel;
+  } });
+  const claim = channel => {
+    if (claims.has(channel)) { return false; }
+    claims.add(channel);
+    return true;
+  };
+  const app = createApp({ adminApiKey: 'test-secret', logger: { info() {}, error() {} },
+    mailer: provider('email'), whatsapp: provider('whatsapp'), vehicleStore: {
+      async updateBooking(_id, update) { return Object.assign(booking, update); },
+      async markPaynowPaid() { return Object.assign(booking, { status: 'PAID' }); },
+      async claimEmailConfirmation(_id, kind) { return claim(`email:${kind}`); },
+      async claimWhatsappConfirmation(_id, kind) { return claim(`whatsapp:${kind}`); },
+      async finishEmailConfirmation() {},
+      async finishWhatsappConfirmation() {},
+      async getEmailConfirmation() { return { status: 'ACCEPTED' }; },
+      async getWhatsappConfirmation() { return { status: 'ACCEPTED' }; },
+    } });
+  const patch = body => request(app).patch(`/api/v1/bookings/${booking.id}`)
+    .set('Authorization', 'Bearer test-secret').send(body).expect(200);
+  await patch({ driver_name: 'Driver' });
+  assert.deepEqual(sent, []);
+  await patch({ booking_status: 'CONFIRMED' });
+  await patch({ booking_status: 'CONFIRMED' });
+  assert.deepEqual(sent.sort(), ['email:PENDING_PAYMENT', 'whatsapp:PENDING_PAYMENT']);
+  const markPaid = () => request(app).post(`/api/v1/bookings/${booking.id}/paynow-paid`)
+    .set('Authorization', 'Bearer test-secret').send({}).expect(200);
+  await markPaid();
+  await markPaid();
+  assert.deepEqual(sent.sort(), ['email:PAID', 'email:PENDING_PAYMENT', 'whatsapp:PAID', 'whatsapp:PENDING_PAYMENT']);
+});
+
 function fixture() {
   const booking = { booking_number: 'BK20261003001', status: 'PAID', booking_status: 'NEW', driver_name: '', driver_phone: '' };
   const app = createApp({ adminApiKey: '', logger: { info() {}, error() {} }, vehicleStore: {
     async authenticateAdmin() { return { id: 1 }; },
-    async listBookings() { return [booking]; },
+    async listBookings(limit, offset, statuses) {
+      return (!statuses || statuses.includes(booking.booking_status) ? [booking] : []).slice(offset, offset + limit);
+    },
+    async countBookingsByStatus() {
+      return { totalbooking: 120, pending: 17, confirmed: 25, in_progress: 8, completed: 64, cancelled: 6 };
+    },
     async getBooking(id) { return id === booking.booking_number ? booking : null; },
     async deleteBooking(id) { return id === booking.booking_number; },
     async updateBooking(id, body) { return id === booking.booking_number ? Object.assign(booking, body) : null; },
@@ -20,11 +64,23 @@ test('booking reads and updates require login and work across aliases', async ()
   const { app, booking } = fixture();
   const login = await request(app).post('/api/v1/admin/login').send({ username: 'admin', password: 'password' }).expect(200);
   const token = `Bearer ${login.body.access_token}`;
+  const pending = await request(app).get('/api/v1/bookings?status=pending&limit=1')
+    .set('Authorization', token).expect(200);
+  assert.deepEqual(pending.body.bookings, [booking]);
+  const confirmed = await request(app).get('/api/v1/bookings?status=confirmed')
+    .set('Authorization', token).expect(200);
+  assert.deepEqual(confirmed.body.bookings, []);
+  assert.deepEqual(confirmed.body.summary, pending.body.summary);
+  await request(app).get('/api/v1/bookings?status=paid').set('Authorization', token).expect(400);
   for (const prefix of ['/api', '/api/v1']) {
     for (const path of ['/bookings', '/bookings/BK20261003001']) {
       await request(app).get(prefix + path).expect(401);
       await request(app).get(prefix + path).set('Authorization', 'Bearer invalid').expect(401);
-      await request(app).get(prefix + path).set('Authorization', token).expect(200);
+      const response = await request(app).get(prefix + path).set('Authorization', token).expect(200);
+      if (path === '/bookings') {
+        assert.deepEqual(response.body, { bookings: [booking],
+          summary: { totalbooking: 120, pending: 17, confirmed: 25, in_progress: 8, completed: 64, cancelled: 6 } });
+      }
     }
     await request(app).patch(`${prefix}/bookings/BK20261003001`).send({ booking_status: 'CANCELLED' }).expect(401);
     const result = await request(app).patch(`${prefix}/bookings/BK20261003001`).set('Authorization', token)

@@ -1,5 +1,7 @@
 # Maxicab recommendation API
 
+See the [complete API reference](docs/api-reference.md) for endpoints, authentication, request payloads, and response examples.
+
 Express API with a persistent PostgreSQL vehicle pricing catalog, server-calculated quotes, booking price snapshots and Stripe Checkout. Recommendations use the PostgreSQL vehicle catalog and configured passenger/luggage capacities. The API does not check live availability or reserve fleet inventory.
 
 ## Run
@@ -40,6 +42,10 @@ Database design: `vehicles` stores ID, unique case-insensitive name, description
 - `GET /api/v1/vehicles` returns `{ "success": true, "requirements": null, "data": [...] }` for frontend pricing cards. The duplicate `vehicles` array has been removed; list and recommendation clients should use `data`.
 - `GET /api/v1/vehicles/:id` returns `{ "vehicle": {...} }` or 404.
 - `POST /api/v1/vehicles` creates a vehicle and its three rates, returning 201 with `{ "vehicle": {...} }` and a Location header.
+- `PUT /api/v1/vehicles/:id` and `PATCH /api/v1/vehicles/:id` update the supplied fleet fields.
+- `DELETE /api/v1/vehicles/:id` deletes a vehicle and returns 204. A vehicle referenced by a booking returns 409.
+
+Fleet create and update accept an optional `fleetNumber`, and fleet GET responses return its saved value. See [fleet request and response examples](docs/catalog-api.md#fleet-number-and-vehicle-management).
 
 For browser dashboards, use [admin login](docs/admin-login.md) to obtain a one-hour Bearer token with username and password. Server clients can still set `ADMIN_API_KEY` in `.env` and send `Authorization: Bearer <ADMIN_API_KEY>`. Keep the API key on the server. Public catalog GET requests require no key. Cross-origin frontends must use an allowed CORS origin.
 
@@ -48,6 +54,7 @@ POST JSON example:
 ```json
 {
   "name": "New Executive MPV",
+  "fleetNumber": "SMC-001",
   "description": "Executive MPV for 6 passengers",
   "passengerCapacity": 6,
   "currency": "SGD",

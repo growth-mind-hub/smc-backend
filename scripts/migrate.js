@@ -146,6 +146,30 @@ export async function migrate(pool) {
       await client.query(await readFile(new URL('../db/034-booking-whatsapp-consent.sql', import.meta.url), 'utf8'));
       await client.query('INSERT INTO schema_migrations (version) VALUES (34)');
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 35')).rowCount) {
+      await client.query(await readFile(new URL('../db/035-vehicle-slug.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (35)');
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 36')).rowCount) {
+      await client.query(await readFile(new URL('../db/036-booking-notification-kind.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (36)');
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 37')).rowCount) {
+      await client.query(await readFile(new URL('../db/037-booking-date.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (37)');
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 38')).rowCount) {
+      await client.query(await readFile(new URL('../db/038-booking-pickup-time.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (38)');
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 39')).rowCount) {
+      await client.query(await readFile(new URL('../db/039-vehicle-images.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (39)');
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 40')).rowCount) {
+      await client.query(await readFile(new URL('../db/040-vehicle-fleet-number.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (40)');
+    }
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

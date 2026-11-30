@@ -13,14 +13,22 @@ function fixture({ type = 'checkout.session.completed', paid = true, sendFails =
   const event = { type, data: { object: { payment_status: paid ? 'paid' : 'unpaid' } } };
   const app = createApp({ logger: { info() {}, error() {} },
     paymentProvider: { verifyWebhook() { return event; } },
+    whatsapp: { assertReady() {} },
     mailer: { assertReady() { if (!configured) { throw new Error('missing SMTP config'); } },
       async sendConfirmation(actual) { assert.equal(actual.id, booking.id); sent++; if (sendFails) { throw new Error('timeout'); } return 'mail-test'; } },
     vehicleStore: {
       async applyStripeEvent() { return { status: 'PAID', booking_id: booking.id }; },
       async getBooking() { return booking; },
-      async claimEmailConfirmation() { if (notification) { return false; } notification = { status: 'PENDING' }; return true; },
+      async claimEmailConfirmation(_id, kind) {
+        assert.equal(kind, 'payment');
+        if (notification) { return false; }
+        notification = { status: 'PENDING' };
+        return true;
+      },
       async getEmailConfirmation() { return notification; },
       async finishEmailConfirmation(_id, status) { notification = { status }; },
+      async claimWhatsappConfirmation() { return false; },
+      async getWhatsappConfirmation() { return { status: 'ACCEPTED' }; },
     } });
   return { app, booking, sent: () => sent, status: () => notification?.status };
 }

@@ -23,6 +23,12 @@ const webhookSecret = 'whsec_local_test_only';
 function fixture({ distanceProvider = async () => 29400, paymentProvider, catalogValue = catalog,
   logger = { info() {}, error() {} } } = {}) {
   const bookings = new Map();
+  const notifications = new Map();
+  const providerFor = channel => ({ assertReady() {}, async sendConfirmation(booking) {
+    const key = `${booking.id}:${channel}`;
+    notifications.set(key, booking.status);
+    return key;
+  } });
   let catalogCalls = 0, sessionCalls = 0;
   const provider = paymentProvider ?? {
     assertCheckoutReady() {},
@@ -33,13 +39,19 @@ function fixture({ distanceProvider = async () => 29400, paymentProvider, catalo
     },
   };
   const store = {
+    async claimEmailConfirmation(id) { return !notifications.has(`${id}:email`); },
+    async claimWhatsappConfirmation(id) { return !notifications.has(`${id}:whatsapp`); },
+    async getEmailConfirmation() { return { status: 'ACCEPTED' }; },
+    async getWhatsappConfirmation() { return { status: 'ACCEPTED' }; },
+    async finishEmailConfirmation() {},
+    async finishWhatsappConfirmation() {},
     async getQuoteCatalog() { catalogCalls++; return catalogValue; },
     async getCheckoutByKey(key) { return bookings.get(key) ?? null; },
     async createCheckoutBooking(body, quote, key, hash) {
       const booking = { id: randomUUID(), booking_number: 'BK20261003001', status: 'PENDING_PAYMENT',
         request_hash: hash, customer_email: body.customer.email, total_amount_minor: Math.round(quote.total_amount * 100),
         card_surcharge_minor: Math.round((quote.card_surcharge_amount ?? 0) * 100),
-        payment_method: body.payment_method,
+        payment_method: body.payment_method, booking_date: body.booking_date, pickup_time: body.pickup_time,
         currency: quote.currency, quote_snapshot: quote, checkout_expires_at: new Date(Date.now() + 3600000),
         stripe_session_id: null, stripe_checkout_url: null };
       bookings.set(key, booking);
@@ -51,16 +63,38 @@ function fixture({ distanceProvider = async () => 29400, paymentProvider, catalo
       return booking;
     },
   };
-  return { app: createApp({ logger, vehicleStore: store, distanceProvider, paymentProvider: provider }),
-    bookings, get catalogCalls() { return catalogCalls; }, get sessionCalls() { return sessionCalls; } };
+  return { app: createApp({ logger, vehicleStore: store, distanceProvider, paymentProvider: provider,
+    mailer: providerFor('email'), whatsapp: providerFor('whatsapp') }),
+    bookings, notifications, get catalogCalls() { return catalogCalls; }, get sessionCalls() { return sessionCalls; } };
 }
+
+test('Stripe and PayNow checkout notify once per booking while payment is pending', async () => {
+  const f = fixture();
+  for (const paymentType of ['stripe', 'paynow']) {
+    const key = randomUUID();
+    const send = () => request(f.app).post('/api/v1/bookings/checkout').set('Idempotency-Key', key)
+      .send({ ...input, paymentType, booking_date: '2026-12-05', pickup_time: '14:30' }).expect(200);
+    const { body } = await send();
+    assert.equal(body.booking_date, '2026-12-05');
+    assert.equal(body.pickup_time, '14:30');
+    assert.equal(f.notifications.get(`${f.bookings.get(key).id}:email`), 'PENDING_PAYMENT');
+    assert.equal(f.notifications.get(`${f.bookings.get(key).id}:whatsapp`), 'PENDING_PAYMENT');
+    f.notifications.set(`${f.bookings.get(key).id}:email`, 'sent');
+    f.notifications.set(`${f.bookings.get(key).id}:whatsapp`, 'sent');
+    await send();
+    await request(f.app).post('/api/v1/bookings/checkout').set('Idempotency-Key', key)
+      .send({ ...input, paymentType, booking_date: '2026-12-06' }).expect(409);
+    assert.equal(f.notifications.get(`${f.bookings.get(key).id}:email`), 'sent');
+    assert.equal(f.notifications.get(`${f.bookings.get(key).id}:whatsapp`), 'sent');
+  }
+});
 
 test('checkout recalculates fare, saves a snapshot and returns a Stripe URL on both prefixes', async () => {
   const f = fixture();
   for (const prefix of ['/api', '/api/v1']) {
     const { body, headers } = await request(f.app).post(`${prefix}/bookings/checkout`)
       .send({ ...input, payment_method: undefined, paymentType: 'stripe' }).expect(200);
-    assert.deepEqual(body, { success: true, booking_id: 'BK20261003001', payment_status: 'PENDING',
+    assert.deepEqual(body, { success: true, booking_id: 'BK20261003001', booking_date: null, pickup_time: null, payment_status: 'PENDING',
       amount: 159.5, subtotal_amount: 145, card_surcharge_amount: 14.5, card_surcharge_percent: 10,
       currency: 'SGD', stripe_checkout_url: 'https://checkout.stripe.com/test' });
     assert.equal(headers['cache-control'], 'no-store');
@@ -109,7 +143,9 @@ test('checkout rejects frontend prices and invalid customer information before c
   for (const body of [{ ...input, amount: 125 }, { ...input, currency: 'SGD' }, { ...input, customer: null },
     { ...input, customer: { ...input.customer, email: 'bad' } }, { ...input, customer: { ...input.customer, phone: '+65XXXXXXXX' } },
     { ...input, customer: { ...input.customer, name: ' ' } }, { ...input, payment_method: 'CASH' },
-    { ...input, paymentType: 'cash' }, { ...input, paymentType: null }]) {
+    { ...input, paymentType: 'cash' }, { ...input, paymentType: null },
+    { ...input, booking_date: '2026-02-30' }, { ...input, booking_date: '05/12/2026' },
+    { ...input, pickup_time: '24:00' }, { ...input, pickup_time: '2:30 PM' }]) {
     await request(f.app).post('/api/bookings/checkout').send(body).expect(400);
   }
   await request(f.app).post('/api/bookings/checkout').set('Idempotency-Key', 'bad').send(input).expect(400);

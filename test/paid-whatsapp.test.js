@@ -36,8 +36,13 @@ test('paid Stripe events trigger one WhatsApp confirmation despite repeated call
     assert.equal(f.status(), 'ACCEPTED');
   }
 });
-test('no consent, unpaid, cancelled and failed-payment events never send WhatsApp', async () => {
-  for (const options of [{ consent: false }, { paid: false }, { cancelled: true }, { type: 'checkout.session.async_payment_failed' }]) {
+test('paid bookings send WhatsApp regardless of the stored checkout opt-in flag', async () => {
+  const f = fixture({ consent: false });
+  await trigger(f.app).expect(200);
+  assert.equal(f.sends(), 1);
+});
+test('unpaid, cancelled and failed-payment events never send WhatsApp', async () => {
+  for (const options of [{ paid: false }, { cancelled: true }, { type: 'checkout.session.async_payment_failed' }]) {
     const f = fixture(options);
     await trigger(f.app).expect(200);
     assert.equal(f.sends(), 0);

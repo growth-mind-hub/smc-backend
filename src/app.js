@@ -120,13 +120,13 @@ export function createApp({
     vehicleStore, adminApiKey, adminAuth, distanceProvider,
   }));
   app.use('/api/v1', checkoutRoutes({
-    vehicleStore, distanceProvider, paymentProvider, logger,
+    vehicleStore, distanceProvider, paymentProvider, mailer, whatsapp, logger,
   }));
   app.use('/api', checkoutRoutes({
-    vehicleStore, distanceProvider, paymentProvider, logger,
+    vehicleStore, distanceProvider, paymentProvider, mailer, whatsapp, logger,
   }));
-  app.use('/api/v1', bookingAdminRoutes({ vehicleStore, adminApiKey, adminAuth, distanceProvider }));
-  app.use('/api', bookingAdminRoutes({ vehicleStore, adminApiKey, adminAuth, distanceProvider }));
+  app.use('/api/v1', bookingAdminRoutes({ vehicleStore, adminApiKey, adminAuth, distanceProvider, mailer, whatsapp, logger }));
+  app.use('/api', bookingAdminRoutes({ vehicleStore, adminApiKey, adminAuth, distanceProvider, mailer, whatsapp, logger }));
 
   app.use('/api/v1', whatsappRoutes({ vehicleStore, adminApiKey, adminAuth, whatsapp }));
   app.use('/api', whatsappRoutes({ vehicleStore, adminApiKey, adminAuth, whatsapp }));

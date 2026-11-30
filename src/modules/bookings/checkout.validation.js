@@ -1,6 +1,11 @@
 import { validateQuote } from '../add-ons/add-on.validation.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const validBookingDate = value => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) { return false; }
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 const checkoutPaymentMethod = ({ paymentType, payment_method: legacyMethod }) => {
   const value = paymentType === undefined ? legacyMethod : paymentType;
   return typeof value === 'string' ? value.toUpperCase() : undefined;
@@ -8,8 +13,14 @@ const checkoutPaymentMethod = ({ paymentType, payment_method: legacyMethod }) =>
 
 export function validateCheckout(body, idempotencyKey) {
   if (!object(body)) { return ['A JSON object is required.']; }
-  const { customer, paymentType, payment_method: legacyMethod, whatsapp_opt_in: whatsappOptIn, ...quoteInput } = body;
+  const { customer, booking_date: bookingDate, pickup_time: pickupTime, paymentType, payment_method: legacyMethod,
+    whatsapp_opt_in: whatsappOptIn, ...quoteInput } = body;
   const errors = validateQuote(quoteInput);
+  if (bookingDate !== undefined && !validBookingDate(bookingDate)) { errors.push('booking_date must be a valid date in YYYY-MM-DD format.'); }
+  if (pickupTime !== undefined && (typeof pickupTime !== 'string' || pickupTime.length !== 5 ||
+    !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(pickupTime))) {
+    errors.push('pickup_time must be a valid 24-hour time in HH:mm format.');
+  }
   if (whatsappOptIn !== undefined && typeof whatsappOptIn !== 'boolean') { errors.push('whatsapp_opt_in must be a boolean.'); }
   if (!['STRIPE', 'PAYNOW'].includes(checkoutPaymentMethod({ paymentType, payment_method: legacyMethod }))) {
     errors.push('paymentType must be stripe or paynow.');
@@ -31,6 +42,8 @@ export function normalizeCheckout(body) {
     pickup: { address: body.pickup.address.trim() }, drop: { address: body.drop.address.trim() },
     add_ons: body.add_ons.map(item => ({ add_on_id: item.add_on_id, quantity: item.quantity })).sort((a, b) => a.add_on_id - b.add_on_id),
     ...(body.hours !== undefined ? { hours: body.hours } : {}),
+    ...(body.booking_date !== undefined ? { booking_date: body.booking_date } : {}),
+    ...(body.pickup_time !== undefined ? { pickup_time: body.pickup_time } : {}),
     ...(body.whatsapp_opt_in !== undefined ? { whatsapp_opt_in: body.whatsapp_opt_in } : {}),
     payment_method: checkoutPaymentMethod(body) };
 }

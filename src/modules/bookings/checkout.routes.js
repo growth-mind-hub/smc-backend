@@ -4,12 +4,13 @@ import { sendError } from '../../middleware/errors.js';
 import { validateCheckout, normalizeCheckout } from './checkout.validation.js';
 import { calculateQuote, applyDistancePricing } from '../add-ons/quote.js';
 import { applyCardSurcharge } from './card-surcharge.js';
-import { sendPaidBookingEmail } from './booking-email.js';
-import { sendPaidBookingWhatsapp } from './whatsapp.js';
+import { notifyBooking } from './booking-confirmations.js';
 
 const failure = (code, message) => Object.assign(new Error(message), { code });
 const checkoutResponse = booking => ({ success: true,
   booking_id: booking.booking_number,
+  booking_date: booking.booking_date ?? null,
+  pickup_time: booking.pickup_time ?? null,
   payment_status: booking.status === 'PENDING_PAYMENT' ? 'PENDING' : booking.status,
   amount: Number(booking.total_amount_minor) / 100, currency: booking.currency,
   subtotal_amount: (Number(booking.total_amount_minor) - Number(booking.card_surcharge_minor ?? 0)) / 100,
@@ -17,7 +18,7 @@ const checkoutResponse = booking => ({ success: true,
   card_surcharge_percent: booking.quote_snapshot?.card_surcharge_percent ?? 0,
   stripe_checkout_url: booking.stripe_checkout_url });
 
-export function checkoutRoutes({ vehicleStore: store, distanceProvider, paymentProvider, logger = console }) {
+export function checkoutRoutes({ vehicleStore: store, distanceProvider, paymentProvider, mailer, whatsapp, logger = console }) {
   const router = Router();
   router.post('/bookings/checkout', async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -46,17 +47,25 @@ export function checkoutRoutes({ vehicleStore: store, distanceProvider, paymentP
         }
         booking = await store.createCheckoutBooking(input, quote, key, requestHash);
       }
-      if (isPaynow) { return res.json({ ...checkoutResponse(booking), stripe_checkout_url: null }); }
-      if (booking.status !== 'PENDING_PAYMENT') { throw failure('BOOKING_NOT_PENDING', 'This booking is no longer awaiting payment.'); }
-      const remaining = new Date(booking.checkout_expires_at).getTime() - Date.now();
-      if (remaining <= 0 || (!booking.stripe_session_id && remaining < 30 * 60000)) {
-        throw failure('CHECKOUT_EXPIRED', 'This checkout attempt has expired. Start a new checkout using a new Idempotency-Key.');
+      if (!isPaynow) {
+        if (booking.status !== 'PENDING_PAYMENT') { throw failure('BOOKING_NOT_PENDING', 'This booking is no longer awaiting payment.'); }
+        const remaining = new Date(booking.checkout_expires_at).getTime() - Date.now();
+        if (remaining <= 0 || (!booking.stripe_session_id && remaining < 30 * 60000)) {
+          throw failure('CHECKOUT_EXPIRED', 'This checkout attempt has expired. Start a new checkout using a new Idempotency-Key.');
+        }
+        if (!booking.stripe_session_id) {
+          const session = await paymentProvider.createCheckout(booking);
+          booking = await store.saveCheckoutSession(booking.id, session);
+        }
       }
-      if (!booking.stripe_session_id) {
-        const session = await paymentProvider.createCheckout(booking);
-        booking = await store.saveCheckoutSession(booking.id, session);
+      if (booking.status !== 'PAID') {
+        try {
+          await notifyBooking({ store, mailer, whatsapp, logger, requestId: req.requestId }, booking);
+        } catch {
+          // A notification configuration or storage failure must not invalidate checkout.
+        }
       }
-      return res.json(checkoutResponse(booking));
+      return res.json({ ...checkoutResponse(booking), stripe_checkout_url: isPaynow ? null : booking.stripe_checkout_url });
     } catch (err) {
       if (err.code === 'PAYMENT_UNAVAILABLE') {
         logger.error(JSON.stringify({ event: 'stripe_checkout_failed', requestId: req.requestId,
@@ -82,18 +91,10 @@ export function stripeWebhook({ vehicleStore: store, paymentProvider, mailer, wh
       if (result?.status === 'PAID' && result.booking_id &&
         ['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type) &&
         event.data?.object?.payment_status === 'paid') {
-        const notifications = await Promise.allSettled([
-          sendPaidBookingEmail(store, mailer, result.booking_id),
-          sendPaidBookingWhatsapp(store, whatsapp, result.booking_id),
-        ]);
-        for (const [index, notification] of notifications.entries()) {
-          const value = notification.status === 'fulfilled' ? notification.value : {};
-          logger.info(JSON.stringify({ event: index === 0 ? 'paid_booking_email' : 'paid_booking_whatsapp',
-            requestId: req.requestId, status: notification.status === 'rejected' ? 'ERROR' : value.status ?? 'SKIPPED',
-            duplicate: value.duplicate ?? false }));
+        const booking = await store.getBooking(result.booking_id);
+        if (booking?.status === 'PAID' && booking.booking_status !== 'CANCELLED') {
+          await notifyBooking({ store, mailer, whatsapp, logger, requestId: req.requestId }, booking, 'payment');
         }
-        const failed = notifications.find(notification => notification.status === 'rejected');
-        if (failed) { throw failed.reason; }
       }
       return res.json({ received: true });
     } catch (err) {

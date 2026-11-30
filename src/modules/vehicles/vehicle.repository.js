@@ -5,12 +5,14 @@ import { distanceRuleRepository } from '../add-ons/distance-rule.repository.js';
 import { bookingRepository } from '../bookings/booking.repository.js';
 import { adminRepository } from '../admin/admin.repository.js';
 
+const imageGallery = body => body.imageUrls ?? (body.imageUrl ? [body.imageUrl] : []);
 
 function mapRows(rows) {
   const vehicles = new Map();
   for (const row of rows) {
     if (!vehicles.has(row.id)) {vehicles.set(row.id, {
-      id: row.id, name: row.name, description: row.description,
+      id: row.id, name: row.name, slug: row.slug ?? null, fleetNumber: row.fleet_number ?? null, description: row.description,
+      imageUrls: row.image_urls?.length ? row.image_urls : imageGallery({ imageUrl: row.image_url }),
       passengerCapacity: row.passenger_capacity, currency: null,
       passengerCapacityWithLuggage: row.passenger_capacity_with_luggage,
       wheelchairCapacity: row.wheelchair_capacity, recommendationPriority: row.recommendation_priority,
@@ -63,9 +65,10 @@ export async function openVehicleStore(connectionString = process.env.DATABASE_U
     const serviceRows = await listServices(client);
     const details = validateVehicle(vehicle, serviceRows);
     if (details.length) {throw Object.assign(new Error('Invalid vehicle data'), { code: 'INVALID_INPUT', details });}
+    const imageUrls = imageGallery(vehicle);
     const { rows: [row] } = await client.query(
-      'INSERT INTO vehicles (name, description, passenger_capacity, luggage_capacity, status, vehicle_type_id, image_url) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
-      [vehicle.name, vehicle.description ?? '', vehicle.passengerCapacity ?? null, vehicle.luggageCapacity ?? null, vehicle.status ?? (vehicle.isActive === false ? 'inactive' : 'active'), vehicle.vehicleTypeId ?? null, vehicle.imageUrl ?? null]);
+      'INSERT INTO vehicles (name, description, passenger_capacity, luggage_capacity, status, vehicle_type_id, image_url, slug, image_urls, fleet_number) VALUES ($1, $2, $3, $4, $5, $6, ($7::text[])[1], $8, $7, $9) RETURNING id',
+      [vehicle.name, vehicle.description ?? '', vehicle.passengerCapacity ?? null, vehicle.luggageCapacity ?? null, vehicle.status ?? (vehicle.isActive === false ? 'inactive' : 'active'), vehicle.vehicleTypeId ?? null, imageUrls, vehicle.slug ?? null, vehicle.fleetNumber ?? null]);
     for (const { code: service, id: serviceId } of serviceRows) {
       const price = vehicle.prices[service];
       await client.query('INSERT INTO vehicle_service_prices (vehicle_id, service_id, price, currency, is_from, minimum_hours, eight_hour_amount, three_hour_amount) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
@@ -84,6 +87,12 @@ export async function openVehicleStore(connectionString = process.env.DATABASE_U
     createType: async body => (await pool.query('INSERT INTO vehicle_types (name, description) VALUES ($1, $2) RETURNING *', [body.name.trim(), body.description ?? ''])).rows[0],
     updateType: async (id, body) => (await pool.query('UPDATE vehicle_types SET name = COALESCE($2, name), description = COALESCE($3, description) WHERE id = $1 RETURNING *', [id, body.name?.trim() ?? null, body.description ?? null])).rows[0] ?? null,
     get, listServices, create: vehicle => transaction(client => insertVehicle(client, vehicle)),
+    deleteVehicle: async id => {
+      const { rows: [row] } = await pool.query(
+        'DELETE FROM vehicles WHERE id = $1 RETURNING image_url, image_urls', [id]);
+      if (!row) { return null; }
+      return row.image_urls?.length ? row.image_urls : imageGallery({ imageUrl: row.image_url });
+    },
     getCatalogEntry: async catalogId => {
       const { rows } = await pool.query(select + " WHERE p.id = $1 AND v.status = 'active' AND s.id IS NOT NULL", [catalogId]);
       if (!rows.length) { return null; }
@@ -92,12 +101,13 @@ export async function openVehicleStore(connectionString = process.env.DATABASE_U
       return { catalogId, vehicleId: vehicle.id, vehicleName: vehicle.name,
         currency: vehicle.currency, service, price: vehicle.prices[service] };
     },
-    setVehicleImage: (id, imageUrl, beforeSave = async () => {}) => transaction(async client => {
-      const row = (await client.query('SELECT image_url FROM vehicles WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    setVehicleImage: (id, images) => transaction(async client => {
+      const row = (await client.query('SELECT image_url, image_urls FROM vehicles WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (!row) { return null; }
-      await beforeSave(row.image_url);
-      await client.query('UPDATE vehicles SET image_url = $2 WHERE id = $1', [id, imageUrl]);
-      return { vehicle: await get(id, client), previousImageUrl: row.image_url };
+      const imageUrls = Array.isArray(images) ? images : imageGallery({ imageUrl: images });
+      await client.query('UPDATE vehicles SET image_url = ($2::text[])[1], image_urls = $2 WHERE id = $1', [id, imageUrls]);
+      return { vehicle: await get(id, client), previousImageUrls: row.image_urls?.length
+        ? row.image_urls : imageGallery({ imageUrl: row.image_url }) };
     }),
     updateVehicle: (id, body) => transaction(async client => {
       const result = await client.query(`UPDATE vehicles SET
@@ -106,11 +116,16 @@ export async function openVehicleStore(connectionString = process.env.DATABASE_U
         luggage_capacity = CASE WHEN $6 THEN $7 ELSE luggage_capacity END,
         status = COALESCE($8, status),
         vehicle_type_id = CASE WHEN $9 THEN $10 ELSE vehicle_type_id END,
-        image_url = CASE WHEN $11 THEN $12 ELSE image_url END
+        image_url = CASE WHEN $11 THEN ($12::text[])[1] ELSE image_url END,
+        image_urls = CASE WHEN $11 THEN $12 ELSE image_urls END,
+        slug = CASE WHEN $13 THEN $14 ELSE slug END,
+        fleet_number = CASE WHEN $15 THEN $16 ELSE fleet_number END
         WHERE id = $1 RETURNING id`,
       [id, body.name?.trim() ?? null, body.description ?? null, Object.hasOwn(body, 'passengerCapacity'), body.passengerCapacity ?? null,
         Object.hasOwn(body, 'luggageCapacity'), body.luggageCapacity ?? null, body.status ?? (body.isActive === undefined ? null : body.isActive ? 'active' : 'inactive'),
-        Object.hasOwn(body, 'vehicleTypeId'), body.vehicleTypeId ?? null, Object.hasOwn(body, 'imageUrl'), body.imageUrl ?? null]);
+        Object.hasOwn(body, 'vehicleTypeId'), body.vehicleTypeId ?? null,
+        Object.hasOwn(body, 'imageUrl') || Object.hasOwn(body, 'imageUrls'), imageGallery(body),
+        Object.hasOwn(body, 'slug'), body.slug ?? null, Object.hasOwn(body, 'fleetNumber'), body.fleetNumber ?? null]);
       return result.rowCount ? get(id, client) : null;
     }),
     setPrice: (id, service, price) => transaction(async client => {

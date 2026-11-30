@@ -1,6 +1,6 @@
 # WhatsApp booking confirmation via Twilio
 
-Outbound WhatsApp now uses Twilio Programmable Messaging, with the same automatic paid-booking trigger and admin endpoint. No additional package or database migration is required for the provider switch. Migration 034 is still required for automatic sending with stored consent. Email sending remains through Hostinger SMTP.
+Outbound WhatsApp uses Twilio Programmable Messaging for the automatic paid-booking trigger and admin endpoint. Migration 034 stores the optional checkout consent flag. Email sending uses Hostinger SMTP.
 
 ## Server configuration
 
@@ -35,7 +35,7 @@ The configured Twilio ContentSid must refer to the approved nine-variable bookin
 
 POST /api/v1/bookings/:id/whatsapp-confirmation (also /api), admin bearer authentication, Content-Type application/json, body {"whatsapp_opt_in":true}. Use only after obtaining customer consent. Eligible: PAID bookings, or CONFIRMED manual bookings, excluding cancelled bookings. Recipient always comes from the stored customer phone, with whatsapp: prepended by the backend; requests cannot override it.
 
-Verified paid Stripe checkout.session.completed and checkout.session.async_payment_succeeded events automatically attempt email and WhatsApp independently. Automatic WhatsApp requires stored booking.whatsapp_opt_in=true. Include that optional boolean in checkout only after customer consent. Existing non-consenting bookings are skipped. Creating a pending PayNow booking does not trigger either paid notification.
+Successful app checkout triggers email and WhatsApp independently for Stripe and PayNow. A verified Stripe payment or an admin recording a PayNow payment triggers a second message confirming payment. Each message type has its own send record per booking. The automatic sender runs regardless of the stored checkout opt-in flag. Collect customer consent in the booking flow to meet Twilio's WhatsApp opt-in requirements.
 
 Twilio is called using POST https://api.twilio.com/2010-04-01/Accounts/{AccountSid}/Messages.json with HTTP Basic auth and form-encoded From, To, ContentSid and JSON-string ContentVariables. A valid Twilio SM message SID is stored as message_id. API 202 ACCEPTED means accepted/queued, not delivered. Repeated accepted sends return 200 with duplicate:true. Shared database claims deduplicate automatic and admin sends. Configuration errors return 503 on the admin API; missing automatic configuration fails the Stripe webhook for retry. Rejected, timed-out or otherwise uncertain sends remain UNKNOWN/PENDING for operator review in Twilio Messaging logs before any reset; no blind automatic resend occurs.
 

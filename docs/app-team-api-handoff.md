@@ -188,6 +188,10 @@ Vehicle status is lowercase; add-on status is uppercase. GET /api/v1/vehicles in
 
 ## Fleet description
 
+The [complete API reference](api-reference.md) lists all current endpoints and request payloads.
+
+See [fleet request and response examples](catalog-api.md#fleet-number-and-vehicle-management) for `fleetNumber` on create, update, and reads, along with the fleet DELETE endpoint and its booking-history behavior.
+
 ```bash
 curl -X PATCH "$BASE_URL/api/v1/vehicles/3" \
   -H "Authorization: Bearer $TOKEN" \

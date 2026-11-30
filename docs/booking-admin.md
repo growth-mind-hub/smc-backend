@@ -44,7 +44,11 @@ Send `Content-Type: application/json` for PATCH:
 ```
 
 Operational statuses: `NEW`, `CONFIRMED`, `ASSIGNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`.
-`status` remains the Stripe payment status and cannot be edited by this endpoint.
+`status` is the payment status. The booking PATCH endpoint updates operational booking details.
+
+## Record a PayNow payment
+
+After verifying receipt, send `POST /api/v1/bookings/:id/paynow-paid` with admin bearer authentication, JSON content type and body `{}`. The API records `PAID`, timestamps the payment, confirms a NEW booking, and triggers the customer payment confirmation by email and WhatsApp. Repeated requests preserve the payment timestamp and share the same send records. Stripe payments are recorded by the verified webhook. Apply migration 036 before deploying this endpoint.
 `driver_name` and `driver_phone` are plain-text columns. Phone text may include spaces or local formatting. Send an empty string to clear either field. Omitted fields stay unchanged.
 Migration 012 converts existing driver lists to comma-separated text before removing the JSON column.
 Missing bookings return 404, invalid input 400, invalid/missing tokens 401, and missing JSON content type 415.

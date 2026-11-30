@@ -34,9 +34,11 @@ Returns 202 `{ "success": true, "status": "ACCEPTED", "message_id": "..." }` whe
 
 Unknown and pending sends require operator investigation using Hostinger mail logs before resetting any record or resending: SMTP may already have accepted a message before a timeout/crash. No automatic retries of uncertain sends, delivery/bounce tracking or resend endpoint are included.
 
-## Automatic confirmation after Stripe payment
+## Automatic confirmation for Stripe and PayNow
 
-Verified `checkout.session.completed` and `checkout.session.async_payment_succeeded` events with `payment_status: paid` trigger the same deduplicated email after the booking transaction commits. NEW bookings become CONFIRMED when paid; other operational statuses are preserved. Unpaid, expired, failed, mismatched and cancelled bookings do not trigger confirmation email. Admin and automatic triggers share the same email record, so clicking the admin button after automatic acceptance does not send another email. Email status does not change payment success.
+When a booking receipt is sent for a booking with both `booking_date` and `pickup_time`, the booking inbox receives the calendar copy. It includes Google Calendar and Outlook web buttons and a `pickup-calendar.ics` attachment. The one-hour event starts at the saved Singapore pickup time. Customer confirmations and subsequent payment messages omit the calendar.
+
+Successful app checkout triggers a booking receipt for Stripe and PayNow. A verified Stripe payment or an admin recording a PayNow payment triggers a separate payment confirmation. The internal calendar copy replaces the Stripe receipt BCC when a pickup date and time are available. Each email type has its own send record per booking.
 
 Migration 028 removes the booking `pax` and `luggage` columns introduced by migration 027. Checkout and manual booking requests no longer accept those fields. Emails include customer name, fleet and final price including the card surcharge. Fleet capacity fields and recommendation query parameters are unaffected.
 

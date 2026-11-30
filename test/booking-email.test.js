@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { bookingMailer, bookingEmailContent } from '../src/modules/bookings/booking-email.js';
+import { bookingCalendar } from '../src/modules/bookings/booking-calendar.js';
 
 const booking = { id: 'a181390c-b26b-4718-a634-3edfdd3d3cbe', booking_number: 'BK20261021001',
   customer_name: '<script>Customer</script>', customer_email: 'customer@example.com', customer_phone: '+6591234567',
@@ -61,6 +62,48 @@ test('email body escapes stored HTML and shows the final total without a surchar
   assert.doesNotMatch(content.html, /card surcharge/i);
   assert.ok(content.text.includes('Total booking amount: SGD 110.00'));
   assert.ok(content.text.includes('Payment status: PAID'));
+  assert.equal(content.attachments, undefined);
+  assert.doesNotMatch(content.html, /Add to calendar/);
+});
+
+test('dated bookings include calendar buttons and an iCalendar attachment in the correct time zone', () => {
+  const scheduled = { ...booking, booking_date: '2026-12-05', pickup_time: '00:30', hours: 3,
+    pickup_address: 'Terminal 1, Changi; Pickup\nDoor 2' };
+  const content = bookingEmailContent(scheduled, bookingCalendar(scheduled));
+  const [attachment] = content.attachments;
+  assert.equal(attachment.filename, 'pickup-calendar.ics');
+  assert.match(attachment.content, /DTSTART:20261204T163000Z\r\nDTEND:20261204T173000Z/);
+  assert.ok(attachment.content.includes('LOCATION:Terminal 1\\, Changi\\; Pickup\\nDoor 2'));
+  assert.match(content.html, /calendar\.google\.com\/calendar\/render/);
+  assert.match(content.html, /outlook\.live\.com\/calendar\/0\/deeplink\/compose/);
+  assert.match(content.text, /Pickup time \(Singapore\): 00:30/);
+  assert.equal(bookingCalendar({ ...scheduled, pickup_time: null }), null);
+});
+
+test('only the booking inbox receives the calendar for Stripe and PayNow booking receipts', async () => {
+  const messages = [];
+  const mailer = bookingMailer({ password: 'test-only', createTransport: () => ({
+    async sendMail(message) {
+      messages.push(message);
+      return { messageId: 'email-test', accepted: [message.to.address, message.bcc].filter(Boolean) };
+    },
+  }) });
+  for (const payment_method of ['STRIPE', 'PAYNOW']) {
+    const scheduled = { ...booking, payment_method, booking_date: '2026-12-05', pickup_time: '14:30' };
+    messages.length = 0;
+    await mailer.sendConfirmation(scheduled, 'booking');
+    assert.equal(messages.length, 2);
+    const [customer, internal] = messages;
+    assert.equal(customer.to.address, booking.customer_email);
+    assert.equal(customer.attachments, undefined);
+    assert.doesNotMatch(customer.html, /Add to calendar/);
+    assert.equal(internal.to.address, 'booking@singaporemaxicabs.com.sg');
+    assert.equal(internal.attachments[0].filename, 'pickup-calendar.ics');
+    messages.length = 0;
+    await mailer.sendConfirmation(scheduled, 'payment');
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].attachments, undefined);
+  }
 });
 
 test('Hostinger transport uses TLS settings and stored recipient', async () => {

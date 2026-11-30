@@ -1,8 +1,31 @@
+export const validVehicleSlug = slug => slug == null ||
+  (typeof slug === 'string' && slug.length <= 120 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug));
+export const vehicleSlugError = 'slug must be null or a lowercase slug of at most 120 characters.';
+export const validFleetNumber = value => value == null || (typeof value === 'string' &&
+  value.length <= 40 && /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(value) &&
+  /[A-Za-z]/.test(value) && /[0-9]/.test(value));
+export const fleetNumberError = 'fleetNumber must be null or a string of up to 40 characters containing letters and digits, with optional hyphens.';
+
+export const maxVehicleImages = 10;
+const validImageUrl = value => typeof value === 'string' && value.length <= 2048 && /^https?:$/.test(URL.canParse(value) ? new URL(value).protocol : '');
+export function validateVehicleImages(body, errors) {
+  if ('imageUrls' in body && 'imageUrl' in body) { errors.push('Send either imageUrls or imageUrl.'); }
+  if (body.imageUrl != null && !validImageUrl(body.imageUrl)) {
+    errors.push('imageUrl must be null or an HTTP(S) URL of at most 2048 characters.');
+  }
+  if ('imageUrls' in body && (!Array.isArray(body.imageUrls) || body.imageUrls.length > maxVehicleImages ||
+    !body.imageUrls.every(validImageUrl))) {
+    errors.push(`imageUrls must contain up to ${maxVehicleImages} HTTP(S) URLs of at most 2048 characters each.`);
+  }
+}
+
 export function validateVehicle(body, serviceRows) {
   const services = serviceRows.map(s => s.code);
   const errors = [];
   if (!body || typeof body !== 'object' || Array.isArray(body)) {return ['A JSON object is required.'];}
-  for (const key of Object.keys(body)) {if (!['name', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl', 'currency', 'prices'].includes(key)) {errors.push(`${key} is not supported.`);}}
+  for (const key of Object.keys(body)) {if (!['name', 'slug', 'fleetNumber', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl', 'imageUrls', 'currency', 'prices'].includes(key)) {errors.push(`${key} is not supported.`);}}
+  if (!validVehicleSlug(body.slug)) { errors.push(vehicleSlugError); }
+  if (!validFleetNumber(body.fleetNumber)) { errors.push(fleetNumberError); }
   if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120) {errors.push('name must contain 1 to 120 characters.');}
   if (body.description !== undefined && (typeof body.description !== 'string' || body.description.length > 1000)) {errors.push('description must be a string of at most 1000 characters.');}
   if (body.passengerCapacity != null && (!Number.isInteger(body.passengerCapacity) || body.passengerCapacity < 1 || body.passengerCapacity > 100)) {errors.push('passengerCapacity must be null or an integer between 1 and 100.');}
@@ -12,10 +35,7 @@ export function validateVehicle(body, serviceRows) {
   if (body.status !== undefined && !['active', 'inactive'].includes(body.status)) { errors.push('status must be active or inactive.'); }
   if ('status' in body && 'isActive' in body) { errors.push('Send status or isActive, not both.'); }
   if (body.vehicleTypeId != null && (!Number.isInteger(body.vehicleTypeId) || body.vehicleTypeId < 1 || body.vehicleTypeId > 2147483647)) { errors.push('vehicleTypeId must be null or a positive integer.'); }
-  if (body.imageUrl != null) {
-    try { const url = new URL(body.imageUrl); if (typeof body.imageUrl !== 'string' || !['https:', 'http:'].includes(url.protocol) || body.imageUrl.length > 2048) { throw new Error('Invalid URL'); } }
-    catch { errors.push('imageUrl must be null or an HTTP(S) URL of at most 2048 characters.'); }
-  }
+  validateVehicleImages(body, errors);
   if ('isActive' in body && typeof body.isActive !== 'boolean') { errors.push('isActive must be boolean.'); }
   if (typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency)) {errors.push('currency must be a three-letter uppercase currency code.');}
   if (!body.prices || typeof body.prices !== 'object' || Array.isArray(body.prices)) {return [...errors, 'prices must contain all configured services.'];}

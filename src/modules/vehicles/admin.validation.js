@@ -1,11 +1,15 @@
+import { validVehicleSlug, vehicleSlugError, validFleetNumber, fleetNumberError, validateVehicleImages } from './vehicle.validation.js';
+
 const isObject = body => body && typeof body === 'object' && !Array.isArray(body);
 
 export function validateVehicleUpdate(body) {
   if (!isObject(body) || !Object.keys(body).length) { return ['A nonempty JSON object is required.']; }
   const errors = [];
   for (const key of Object.keys(body)) {
-    if (!['name', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl'].includes(key)) { errors.push(`${key} is not supported.`); }
+    if (!['name', 'slug', 'fleetNumber', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl', 'imageUrls'].includes(key)) { errors.push(`${key} is not supported.`); }
   }
+  if (!validVehicleSlug(body.slug)) { errors.push(vehicleSlugError); }
+  if (!validFleetNumber(body.fleetNumber)) { errors.push(fleetNumberError); }
   if ('name' in body && (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)) {
     errors.push('name must contain 1 to 120 characters.');
   }
@@ -22,10 +26,7 @@ export function validateVehicleUpdate(body) {
   if (body.status !== undefined && !['active', 'inactive'].includes(body.status)) { errors.push('status must be active or inactive.'); }
   if ('status' in body && 'isActive' in body) { errors.push('Send status or isActive, not both.'); }
   if (body.vehicleTypeId != null && (!Number.isInteger(body.vehicleTypeId) || body.vehicleTypeId < 1 || body.vehicleTypeId > 2147483647)) { errors.push('vehicleTypeId must be null or a positive integer.'); }
-  if (body.imageUrl != null) {
-    try { const url = new URL(body.imageUrl); if (typeof body.imageUrl !== 'string' || !['https:', 'http:'].includes(url.protocol) || body.imageUrl.length > 2048) { throw new Error('Invalid URL'); } }
-    catch { errors.push('imageUrl must be null or an HTTP(S) URL of at most 2048 characters.'); }
-  }
+  validateVehicleImages(body, errors);
   if ('isActive' in body && typeof body.isActive !== 'boolean') { errors.push('isActive must be boolean.'); }
   return errors;
 }

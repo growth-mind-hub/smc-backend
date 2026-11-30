@@ -49,10 +49,20 @@ integration('fleet includes all supplied rates and qualifications', async () => 
   assert.equal(body.data[6].description, '13 passengers, or 9 passengers with 8 bags');
 });
 integration('create and retrieve exact decimal price; reject duplicate names', async () => {
-  const res = await post(vehicle).expect(201);
+  const imageUrls = ['https://example.com/front.jpg', 'https://example.com/interior.jpg'];
+  const res = await post({ ...vehicle, slug: 'custom-fleet-slug', imageUrls, fleetNumber: 'SMC-001' }).expect(201);
+  assert.equal(res.body.vehicle.slug, 'custom-fleet-slug');
+  assert.equal(res.body.vehicle.fleetNumber, 'SMC-001');
+  assert.deepEqual(res.body.vehicle.imageUrls, imageUrls);
+  assert.equal(res.body.vehicle.imageUrl, imageUrls[0]);
   assert.equal(res.body.vehicle.prices.arrival.amountMinor, 9025);
   const saved = await request(app).get(res.headers.location).expect(200);
   assert.deepEqual(saved.body.vehicle, res.body.vehicle);
+  const updated = await request(app).put(res.headers.location).set('Authorization', 'Bearer test-secret')
+    .send({ fleetNumber: 'SMC-002' }).expect(200);
+  assert.equal(updated.body.vehicle.fleetNumber, 'SMC-002');
+  const list = await request(app).get(endpoint).expect(200);
+  assert.equal(list.body.data.find(item => item.id === updated.body.vehicle.id).fleetNumber, 'SMC-002');
   await post({ ...vehicle, name: ' new mpv ' }).expect(409);
   await request(app).get(`${endpoint}/99999`).expect(404);
 });
@@ -204,6 +214,7 @@ integration('checkout saves immutable snapshots, concurrent retries create one b
   const key = randomUUID();
   const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   const [first, second] = await Promise.all([store.createCheckoutBooking(input, quote, key, hash), store.createCheckoutBooking(input, quote, key, hash)]);
+  await request(app).delete(`${endpoint}/${input.vehicle_id}`).set('Authorization', 'Bearer test-secret').expect(409);
   assert.equal(first.id, second.id);
   const emailClaims = await Promise.all([store.claimEmailConfirmation(first.id), store.claimEmailConfirmation(first.id)]);
   assert.equal(emailClaims.filter(Boolean).length, 1);

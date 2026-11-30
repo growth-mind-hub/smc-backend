@@ -6,7 +6,7 @@ The schema has been upgraded: see [current database design](database-design.md).
 
 | Table | Data | Key |
 | --- | --- | --- |
-| `vehicles` | Name, description, type, capacities, image and status | `id` |
+| `vehicles` | Name, fleet number, description, type, capacities, images and status | `id` |
 | `services` | Category code, display name, billing unit, order | `code` |
 | `vehicle_service_prices` | Decimal price, currency, status, validity dates and hourly minimum | `id` (unique vehicle_id/service_id) |
 
@@ -26,25 +26,55 @@ Run `npm run db:migrate` to apply `003-catalog-id.sql`. It assigns IDs to existi
 
 ## Admin endpoints
 
-All writes require JSON and `Authorization: Bearer <token>`. Browser dashboards obtain a session token through [admin login](admin-login.md). Server clients may use `ADMIN_API_KEY`; keep that key on the backend.
+Admin requests require `Authorization: Bearer <token>`. Send JSON for create and update requests. Browser dashboards obtain a session token through [admin login](admin-login.md). Server clients may use the backend `ADMIN_API_KEY`.
 
 | Endpoint | Example JSON body |
 | --- | --- |
-| `POST /api/v1/vehicles` | Existing README creation example, with prices for every database service |
-| `PATCH /api/v1/vehicles/:id` | `{"name":"Mercedes V-Class Executive","passengerCapacity":7}` |
+| `POST /api/v1/vehicles` | [Fleet creation payload](../README.md), with prices for every configured service |
+| `PUT /api/v1/vehicles/:id` | `{"fleetNumber":"SMC-002"}` |
+| `PATCH /api/v1/vehicles/:id` | `{"name":"Mercedes V-Class Executive","passengerCapacity":7,"fleetNumber":"SMC-002"}` |
+| `DELETE /api/v1/vehicles/:id` | No body |
 | `POST /api/v1/services` | `{"code":"city_tour","name":"City Tour","unit":"hour","sortOrder":4}` |
 | `PATCH /api/v1/services/:code` | `{"name":"Private City Tour","sortOrder":5}` |
 | `PUT /api/v1/vehicles/:id/prices/:service` | `{"amount":88,"isFrom":false,"minimumHours":3}` |
 
 PUT sets or replaces one category price and returns the combined vehicle. For example, `/api/v1/vehicles/1/prices/arrival` with `{"amount":95}` changes only vehicle 1's arrival rate. Other prices stay unchanged. Amount is required. Omitted `isFrom` becomes false and omitted `minimumHours` becomes null. Hourly minimums only apply to hourly services. Amounts must be nonnegative with at most two decimal places.
 
-Vehicle PATCH updates supplied fields only: name, description and passenger capacity (which may be null). Currency is stored per price and can be updated through price PUT. Service codes and billing units remain fixed after creation; admins can change names and order. Adding a service does not invent rates for existing vehicles: configure each rate using PUT. New vehicle creation requires prices for all database services.
+Vehicle PUT and PATCH update only the supplied fields. Update currency through the price endpoint. Admins can change service names and sort order. Configure rates for new services using the price endpoint. New vehicle creation requires prices for all configured services.
+
+## Fleet number and vehicle management
+
+Include `"fleetNumber": "SMC-001"` in the fleet creation payload. The optional value is a string of up to 40 characters that contains both letters and digits. Hyphens can separate groups. The API preserves the submitted case and leading zeros. Existing vehicles return `null` until a number is set. To clear the field, send `{"fleetNumber":null}` in a PUT or PATCH request.
+
+```bash
+curl -X PUT "$BASE_URL/api/v1/vehicles/5" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"fleetNumber":"SMC-002"}'
+```
+
+PUT and PATCH return HTTP 200. POST returns HTTP 201 with a `Location` header. The write response and `GET /api/v1/vehicles/5` use the same vehicle envelope. The example below shows selected fields.
+
+```json
+{"vehicle":{"id":5,"name":"New Executive MPV","fleetNumber":"SMC-002"}}
+```
+
+`GET /api/v1/vehicles` and `GET /api/v1/vehicles/minimum-prices` include the field in each `data[]` entry.
+
+```bash
+curl -X DELETE "$BASE_URL/api/v1/vehicles/5" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+DELETE returns HTTP 204 with an empty body. A missing vehicle returns HTTP 404. A vehicle referenced by a booking returns HTTP 409 with `VEHICLE_IN_USE`. To deactivate it, send `{"status":"inactive"}` to the vehicle update endpoint. See [vehicle image uploads](vehicle-images.md) for gallery management.
+
+Apply migration `040` with `npm run db:migrate` before starting the updated API.
 
 Errors: 400 invalid input, 401 unauthorized, 404 missing record, 409 duplicate name/code, 503 admin key not configured. Concurrent price edits use the last committed value; edit history and version checks are not implemented.
 
 ## Setup and verification
 
-Run `npm run db:migrate` before starting a new database. The API only queries PostgreSQL. Existing records are preserved. The API database role requires SELECT/INSERT/UPDATE on vehicles, services and vehicle_service_prices, plus USAGE on the vehicle identity sequence. Use a separate role for migrations.
+Run `npm run db:migrate` before starting a new database. The API database role requires SELECT, INSERT, and UPDATE on vehicles, services, and vehicle_service_prices, plus DELETE on vehicles and USAGE on the vehicle identity sequence. Use a separate role for migrations.
 
 Run `npm run check`. Set `TEST_DATABASE_URL` to a dedicated PostgreSQL test database to verify persistence and joined responses with the real database.
 # Admin fleet descriptions

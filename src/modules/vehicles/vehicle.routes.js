@@ -7,12 +7,12 @@ import { homepageRecommendation } from '../recommendations/homepage-recommendati
 export function vehicleRoutes(dependencies) {
   const router = Router();
   const controller = vehicleController(dependencies);
-  const admin = adminController(dependencies.vehicleStore);
-  const authorize = requireAdmin(dependencies.adminApiKey, dependencies.adminAuth);
-  const authorizeImage = requireAdmin(dependencies.adminApiKey, dependencies.adminAuth, { requireJson: false });
   const images = vehicleImageHandlers(dependencies);
-  router.post('/vehicles/:id/image', authorizeImage, images.checkVehicle, images.upload, images.save);
-  router.delete('/vehicles/:id/image', authorizeImage, images.checkVehicle, images.remove);
+  const admin = adminController(dependencies.vehicleStore, images.cleanup);
+  const authorize = requireAdmin(dependencies.adminApiKey, dependencies.adminAuth);
+  const authorizeWithoutJson = requireAdmin(dependencies.adminApiKey, dependencies.adminAuth, { requireJson: false });
+  router.post('/vehicles/:id/image', authorizeWithoutJson, images.checkVehicle, images.upload, images.save);
+  router.delete('/vehicles/:id/image', authorizeWithoutJson, images.checkVehicle, images.remove);
   router.get('/catalog/:id', controller.getCatalogEntry);
   router.get('/vehicle-types', async (_req, res) => res.json({ vehicleTypes: await dependencies.vehicleStore.listTypes() }));
   router.post('/vehicle-types', authorize, admin.createType);
@@ -24,6 +24,8 @@ export function vehicleRoutes(dependencies) {
   router.get('/vehicles/:id', controller.getVehicle);
   router.post('/vehicles', authorize, controller.createVehicle);
   router.patch('/vehicles/:id', authorize, admin.updateVehicle);
+  router.put('/vehicles/:id', authorize, admin.updateVehicle);
+  router.delete('/vehicles/:id', authorizeWithoutJson, admin.deleteVehicle);
   router.put('/vehicles/:id/prices/:service', authorize, admin.setPrice);
   router.post('/services', authorize, admin.createService);
   router.patch('/services/:code', authorize, admin.updateService);

@@ -8,8 +8,9 @@ export function vehicleController({ vehicleStore }) {
     listMinimumPrices: async (_req, res) => {
       const vehicles = await vehicleStore.list();
       const data = vehicles.map(vehicle => ({
-        id: vehicle.id, name: vehicle.name, description: vehicle.description,
-        imageUrl: vehicle.imageUrl, passengerCapacity: vehicle.passengerCapacity,
+        id: vehicle.id, name: vehicle.name, slug: vehicle.slug ?? null, description: vehicle.description,
+        fleetNumber: vehicle.fleetNumber ?? null,
+        imageUrl: vehicle.imageUrl, imageUrls: vehicle.imageUrls, passengerCapacity: vehicle.passengerCapacity,
         luggageCapacity: vehicle.luggageCapacity, minimumPrice: minimumPrice(vehicle),
       }));
       res.setHeader('Cache-Control', 'no-store');
