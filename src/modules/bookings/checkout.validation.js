@@ -42,6 +42,7 @@ export function normalizeCheckout(body) {
     pickup: { address: body.pickup.address.trim() }, drop: { address: body.drop.address.trim() },
     add_ons: body.add_ons.map(item => ({ add_on_id: item.add_on_id, quantity: item.quantity })).sort((a, b) => a.add_on_id - b.add_on_id),
     ...(body.hours !== undefined ? { hours: body.hours } : {}),
+    ...(body.city_tour ? { city_tour: { days: body.city_tour.days, hours_per_day: body.city_tour.hours_per_day } } : {}),
     ...(body.booking_date !== undefined ? { booking_date: body.booking_date } : {}),
     ...(body.pickup_time !== undefined ? { pickup_time: body.pickup_time } : {}),
     ...(body.whatsapp_opt_in !== undefined ? { whatsapp_opt_in: body.whatsapp_opt_in } : {}),

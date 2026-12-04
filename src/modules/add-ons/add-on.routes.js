@@ -53,7 +53,7 @@ export function addOnRoutes({ vehicleStore: store, adminApiKey, adminAuth, dista
       throw err;
     }
   }));
-  router.post('/booking/quote', handle(async (req, res) => {
+  router.post(['/booking/quote', '/bookings/quote'], handle(async (req, res) => {
     if (!req.is('application/json')) { return sendError(req, res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send Content-Type: application/json.'); }
     const details = validateQuote(req.body);
     if (details.length) { return invalid(req, res, details); }

@@ -23,6 +23,13 @@ export function stripePaymentProvider({ secretKey = process.env.STRIPE_SECRET_KE
       this.assertCheckoutReady();
       const metadata = { booking_id: booking.booking_number, booking_uuid: booking.id,
         customer_name: booking.customer_name, customer_phone: booking.customer_phone, customer_email: booking.customer_email };
+      const { vehicle, service, city_tour: tour } = booking.quote_snapshot;
+      let description = `${vehicle.name} – ${service.name}`;
+      if (tour) {
+        const { days, hours_per_day: dailyHours, total_hours: totalHours, hourly_rate: rate } = tour;
+        Object.assign(metadata, { tour_days: String(days), hours_per_day: String(dailyHours), total_hours: String(totalHours) });
+        description = `City Tour — ${vehicle.name} (${days} ${days === 1 ? 'day' : 'days'} × ${dailyHours} hrs/day = ${totalHours} hrs @ ${booking.currency} ${rate}/hr)`;
+      }
       let session;
       try {
         session = await stripe.checkout.sessions.create({
@@ -37,7 +44,7 @@ export function stripePaymentProvider({ secretKey = process.env.STRIPE_SECRET_KE
           success_url: successUrl, cancel_url: cancelUrl,
           expires_at: Math.floor(new Date(booking.checkout_expires_at).getTime() / 1000),
           line_items: [{ price_data: { currency: booking.currency.toLowerCase(), unit_amount: Number(booking.total_amount_minor) - Number(booking.card_surcharge_minor ?? 0),
-            product_data: { name: `Vehicle Booking - ${booking.booking_number}`, description: `${booking.quote_snapshot.vehicle.name} – ${booking.quote_snapshot.service.name}` } }, quantity: 1 },
+            product_data: { name: `Vehicle Booking - ${booking.booking_number}`, description } }, quantity: 1 },
           ...(Number(booking.card_surcharge_minor ?? 0) > 0 ? [{ price_data: {
             currency: booking.currency.toLowerCase(), unit_amount: Number(booking.card_surcharge_minor),
             product_data: { name: 'Card payment surcharge (10%)' },

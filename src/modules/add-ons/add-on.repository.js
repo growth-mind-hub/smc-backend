@@ -18,7 +18,7 @@ export function addOnRepository(pool) {
     },
     // One statement gives the quote a consistent snapshot of all selected prices.
     getQuoteCatalog: async input => (await pool.query(`SELECT v.name AS vehicle_name,
-      s.service_name, s.pricing_unit AS unit, p.id AS catalog_id, p.price, p.currency,
+      s.service_name, s.service_code, s.pricing_unit AS unit, p.id AS catalog_id, p.price, p.currency,
       p.is_from, p.minimum_hours,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'min_distance_km', r.min_distance_km,
         'max_distance_km', r.max_distance_km, 'min_inclusive', r.min_inclusive, 'max_inclusive', r.max_inclusive,

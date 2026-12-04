@@ -170,6 +170,10 @@ export async function migrate(pool) {
       await client.query(await readFile(new URL('../db/040-vehicle-fleet-number.sql', import.meta.url), 'utf8'));
       await client.query('INSERT INTO schema_migrations (version) VALUES (40)');
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 41')).rowCount) {
+      await client.query(await readFile(new URL('../db/041-booking-city-tour-hours.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (41)');
+    }
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

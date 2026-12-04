@@ -36,17 +36,40 @@ const vehicle = { name: 'New MPV', currency: 'SGD', passengerCapacity: 6,
   prices: { arrival: { amount: 90.25 }, departure_transfer: { amount: 80 }, hourly: { amount: 70, minimumHours: 3 } } };
 const post = body => request(app).post(endpoint).set('Authorization', 'Bearer test-secret').send(body);
 
+integration('City Tour checkout persists 720 hours and the server-priced schedule for dispatch', async () => {
+  const [vehicle] = await store.list();
+  const hourly = vehicle.prices.hourly;
+  const tourApp = createApp({ vehicleStore: store, adminApiKey: 'test-secret', distanceProvider: async () => 29400,
+    mailer: { assertReady() {}, async sendConfirmation() { return 'test-email'; } },
+    whatsapp: { assertReady() {}, async sendConfirmation() { return 'test-whatsapp'; } },
+    logger: { info() {}, error() {} } });
+  const { body } = await request(tourApp).post('/api/bookings/checkout').send({
+    customer: { name: 'Tour Customer', email: 'tour@example.com', phone: '+6591234567' },
+    vehicle_id: vehicle.id, service_id: hourly.serviceId, add_ons: [],
+    pickup: { address: 'Hotel' }, drop: { address: 'Singapore City Tour' }, paymentType: 'paynow',
+    hours: 720, city_tour: { days: 30, hours_per_day: 24, total_hours: 720, hourly_rate: 1, total_amount: 720 },
+  }).expect(200);
+  const { body: { booking } } = await request(tourApp).get(`/api/v1/bookings/${body.booking_id}`)
+    .set('Authorization', 'Bearer test-secret').expect(200);
+  assert.equal(booking.hours, 720);
+  assert.equal(Number(booking.vehicle_amount_minor), hourly.amountMinor * 720);
+  assert.deepEqual(booking.quote_snapshot.city_tour, {
+    days: 30, hours_per_day: 24, total_hours: 720, hourly_rate: hourly.amount, total_amount: hourly.amount * 720,
+  });
+});
+
 integration('fleet includes all supplied rates and qualifications', async () => {
   const { body } = await request(app).get(endpoint).expect(200);
   assert.equal(body.data.length, 12);
   assert.deepEqual(body.data.map(v => ['arrival', 'departure_transfer', 'hourly'].map(s => v.prices[s].amount)), [
     [90,80,70], [300,250,220], [75,65,60], [80,70,65], [95,85,75], [85,75,65], [95,90,85], [80,75,70], [150,130,100], [180,150,120], [90,85,80], [75,65,60],
   ]);
-  assert.deepEqual(body.data.filter(v => v.prices.hourly.eightHourAmount !== null)
-    .map(v => v.prices.hourly.eightHourAmount), [480,520,520,680,560,640,480]);
+  assert.deepEqual(body.data.map(v => v.prices.hourly.eightHourAmount),
+    [560,1760,480,520,600,520,680,560,800,960,640,480]);
   assert.equal(body.data[9].prices.arrival.isFrom, true);
   assert.equal(body.data[7].prices.hourly.minimumHours, 3);
-  assert.equal(body.data[6].description, '13 passengers, or 9 passengers with 8 bags');
+  assert.match(body.data[6].description, /VIP \/ Executive Minibus.*seating for up to 13 passengers/);
+  assert.equal(body.data[6].passengerCapacityWithLuggage, 9);
 });
 integration('create and retrieve exact decimal price; reject duplicate names', async () => {
   const imageUrls = ['https://example.com/front.jpg', 'https://example.com/interior.jpg'];
@@ -268,7 +291,7 @@ integration('checkout saves immutable snapshots, concurrent retries create one b
 
 integration('eight hour prices persist and are returned in vehicle lists', async () => {
   const created = await post({ ...vehicle, name: 'Eight hour package', prices: {
-    ...vehicle.prices, hourly: { amount: 70, eightHourAmount: 480.25 },
+    ...vehicle.prices, city_tour: { amount: 99 }, hourly: { amount: 70, eightHourAmount: 480.25 },
   } }).expect(201);
   const id = created.body.vehicle.id;
   assert.equal(created.body.vehicle.prices.hourly.eightHourAmount, 480.25);
@@ -283,7 +306,7 @@ integration('eight hour prices persist and are returned in vehicle lists', async
 
 integration('three hour prices persist and are returned in vehicle lists', async () => {
   const created = await post({ ...vehicle, name: 'Three hour package', prices: {
-    ...vehicle.prices, hourly: { amount: 70, threeHourAmount: 480.25 },
+    ...vehicle.prices, city_tour: { amount: 99 }, hourly: { amount: 70, threeHourAmount: 480.25 },
   } }).expect(201);
   const id = created.body.vehicle.id;
   assert.equal(created.body.vehicle.prices.hourly.threeHourAmount, 480.25);

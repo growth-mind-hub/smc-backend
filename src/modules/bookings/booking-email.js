@@ -15,13 +15,16 @@ export function bookingEmailContent(booking, calendar = null) {
   const calendarHtml = calendar ? `<h3>Add to calendar</h3><p>${calendarLinks.map(([label, url]) =>
     `<a href="${escapeHtml(url)}" style="display:inline-block;background:#174a73;color:#fff;padding:10px 14px;margin:0 8px 8px 0;text-decoration:none;border-radius:4px">${escapeHtml(label)}</a>`).join('')}</p><p>For Apple Calendar or another calendar app, open the attached pickup-calendar.ics file.</p>` : '';
   const money = minor => `${booking.currency} ${(Number(minor ?? 0) / 100).toFixed(2)}`;
+  const tour = booking.quote_snapshot?.city_tour;
   const details = [
     ['Booking number', booking.booking_number], ['Customer', booking.customer_name],
     ['Phone', booking.customer_phone], ['Booking status', booking.booking_status], ['Payment status', booking.status],
     ['Vehicle', booking.quote_snapshot?.vehicle?.name], ['Service', booking.quote_snapshot?.service?.name],
     ['Pickup date', booking.booking_date], ['Pickup time (Singapore)', booking.pickup_time],
     ['Pickup', booking.pickup_address], ['Drop-off', booking.drop_address],
-    ['Hours', booking.hours], ['Distance', booking.distance_meters == null ? null : `${booking.distance_meters / 1000} km`],
+    ...(tour ? [['Tour days', tour.days], ['Hours per day', tour.hours_per_day], ['Total tour hours', tour.total_hours]]
+      : [['Hours', booking.hours]]),
+    ['Distance', booking.distance_meters == null ? null : `${booking.distance_meters / 1000} km`],
     ['Vehicle fare', money(booking.vehicle_amount_minor)], ['Distance charge', money(booking.distance_amount_minor)],
     ['Add-ons', money(booking.add_on_amount_minor)],
     ['Total booking amount', money(booking.total_amount_minor)],

@@ -11,6 +11,7 @@ const checkoutResponse = booking => ({ success: true,
   booking_id: booking.booking_number,
   booking_date: booking.booking_date ?? null,
   pickup_time: booking.pickup_time ?? null,
+  ...(booking.quote_snapshot?.city_tour ? { city_tour: booking.quote_snapshot.city_tour } : {}),
   payment_status: booking.status === 'PENDING_PAYMENT' ? 'PENDING' : booking.status,
   amount: Number(booking.total_amount_minor) / 100, currency: booking.currency,
   subtotal_amount: (Number(booking.total_amount_minor) - Number(booking.card_surcharge_minor ?? 0)) / 100,
@@ -24,7 +25,7 @@ export function checkoutRoutes({ vehicleStore: store, distanceProvider, paymentP
     res.setHeader('Cache-Control', 'no-store');
     if (!req.is('application/json')) { return sendError(req, res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send Content-Type: application/json.'); }
     const details = validateCheckout(req.body, req.get('Idempotency-Key'));
-    if (details.length) { return sendError(req, res, 400, 'INVALID_INPUT', 'Check the booking details. Send IDs and customer information, without prices.', details); }
+    if (details.length) { return sendError(req, res, 400, 'INVALID_INPUT', 'Check the booking details.', details); }
     const input = normalizeCheckout(req.body);
     const key = req.get('Idempotency-Key') ?? randomUUID();
     res.setHeader('Idempotency-Key', key);

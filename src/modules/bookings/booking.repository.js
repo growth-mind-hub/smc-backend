@@ -70,7 +70,7 @@ export function bookingRepository(pool, transaction) {
         ON CONFLICT (idempotency_key) DO NOTHING RETURNING ${bookingColumns}`,
       [randomUUID(), key, requestHash, input.customer.name, input.customer.email, input.customer.phone,
         input.vehicle_id, input.service_id, quote.catalog_id, input.pickup.address, input.drop.address,
-        Math.round(quote.route.distance_km * 1000), input.hours ?? null,
+        Math.round(quote.route.distance_km * 1000), quote.city_tour?.total_hours ?? input.hours ?? null,
         Math.round(quote.vehicle_amount * 100), Math.round(quote.distance_amount * 100), Math.round(quote.add_on_amount * 100),
         Math.round(quote.total_amount * 100), quote.currency, JSON.stringify(quote),
         manual ? 'MANUAL' : input.payment_method === 'PAYNOW' ? 'PAYNOW' : 'STRIPE', manual ? 'CONFIRMED' : 'NEW',

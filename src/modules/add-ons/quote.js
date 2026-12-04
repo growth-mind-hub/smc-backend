@@ -2,9 +2,15 @@ const fail = (code, message) => { throw Object.assign(new Error(message), { code
 
 export function calculateQuote(input, catalog) {
   if (!catalog) { fail('NOT_FOUND', 'Active vehicle/service price not found.'); }
+  const tour = input.city_tour;
+  if (tour && (catalog.service_code !== 'hourly' || catalog.unit !== 'hour')) {
+    fail('INVALID_INPUT', 'city_tour is supported only for the Hourly service.');
+  }
   if (catalog.is_from) { fail('QUOTE_UNAVAILABLE', 'A starting price requires a confirmed fare before quoting.'); }
   let units = 1;
-  if (catalog.unit === 'hour') {
+  if (tour) {
+    units = tour.days * tour.hours_per_day;
+  } else if (catalog.unit === 'hour') {
     if (!input.hours || input.hours < (catalog.minimum_hours ?? 1)) { fail('INVALID_INPUT', `hours must meet the minimum of ${catalog.minimum_hours ?? 1}.`); }
     units = input.hours;
   } else if (input.hours !== undefined) { fail('INVALID_INPUT', 'hours is supported only for hourly services.'); }
@@ -24,6 +30,8 @@ export function calculateQuote(input, catalog) {
   return { vehicle: { id: input.vehicle_id, name: catalog.vehicle_name, price: Number(catalog.price) },
     service: { id: input.service_id, name: catalog.service_name, unit: catalog.unit },
     catalog_id: catalog.catalog_id, ...(catalog.unit === 'hour' ? { hours: units } : {}),
+    ...(tour ? { city_tour: { days: tour.days, hours_per_day: tour.hours_per_day, total_hours: units,
+      hourly_rate: Number(catalog.price), total_amount: vehicleMinor / 100 } } : {}),
     add_ons: selections, vehicle_amount: vehicleMinor / 100, add_on_amount: addOnMinor / 100,
     total_amount: (vehicleMinor + addOnMinor) / 100, currency: catalog.currency };
 }

@@ -5,6 +5,7 @@ import Stripe from 'stripe';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { stripePaymentProvider } from '../src/modules/bookings/stripe-payment.js';
+import { bookingEmailContent } from '../src/modules/bookings/booking-email.js';
 
 const input = { customer: { name: 'John Smith', email: 'john@example.com', phone: '+6591234567' },
   vehicle_id: 3, service_id: 1, pickup: { address: 'Changi Airport Terminal 1' }, drop: { address: 'Marina Bay Sands' },
@@ -46,6 +47,9 @@ function fixture({ distanceProvider = async () => 29400, paymentProvider, catalo
     async finishEmailConfirmation() {},
     async finishWhatsappConfirmation() {},
     async getQuoteCatalog() { catalogCalls++; return catalogValue; },
+    async listBookings() { return [...bookings.values()]; },
+    async countBookingsByStatus() { return { totalbooking: bookings.size }; },
+    async getBooking(id) { return [...bookings.values()].find(booking => booking.id === id); },
     async getCheckoutByKey(key) { return bookings.get(key) ?? null; },
     async createCheckoutBooking(body, quote, key, hash) {
       const booking = { id: randomUUID(), booking_number: 'BK20261003001', status: 'PENDING_PAYMENT',
@@ -63,10 +67,96 @@ function fixture({ distanceProvider = async () => 29400, paymentProvider, catalo
       return booking;
     },
   };
-  return { app: createApp({ logger, vehicleStore: store, distanceProvider, paymentProvider: provider,
+  return { app: createApp({ logger, vehicleStore: store, distanceProvider, paymentProvider: provider, adminApiKey: 'city-tour-test',
     mailer: providerFor('email'), whatsapp: providerFor('whatsapp') }),
     bookings, notifications, get catalogCalls() { return catalogCalls; }, get sessionCalls() { return sessionCalls; } };
 }
+
+const hourlyCatalog = { ...catalog, service_code: 'hourly', service_name: 'Hourly', unit: 'hour',
+  minimum_hours: 3, price: '65.00', three_hour_amount: '150.00', eight_hour_amount: '400.00' };
+const tourRequest = (days, dailyHours) => ({ ...input, service_id: 3, add_ons: [],
+  hours: days * dailyHours, city_tour: { days, hours_per_day: dailyHours,
+    total_hours: days * dailyHours, hourly_rate: 1, total_amount: 1 } });
+const { customer: _customer, payment_method: _paymentMethod, ...quoteInput } = input;
+const tourQuote = ({ service_id, hours, city_tour }) => ({ ...quoteInput, add_ons: [], service_id, hours, city_tour });
+
+test('City Tour API prices per hour at both boundaries and for three- and eight-hour tours', async () => {
+  const f = fixture({ catalogValue: hourlyCatalog });
+  for (const [days, dailyHours] of [[1, 1], [1, 3], [1, 8], [4, 3], [30, 24]]) {
+    const tour = tourRequest(days, dailyHours);
+    const { body: { quote } } = await request(f.app).post('/api/bookings/quote').send(tourQuote(tour)).expect(200);
+    const fare = tour.hours * 65;
+    assert.equal(quote.vehicle_amount, fare);
+    assert.deepEqual(quote.city_tour, { ...tour.city_tour, hourly_rate: 65, total_amount: fare });
+    const { body, headers } = await request(f.app).post('/api/v1/bookings/checkout')
+      .send({ ...tour, paymentType: 'paynow' }).expect(200);
+    assert.equal(body.amount, fare + 5);
+    assert.deepEqual(body.city_tour, quote.city_tour);
+    const saved = f.bookings.get(headers['idempotency-key']);
+    assert.deepEqual(saved.quote_snapshot.city_tour, quote.city_tour);
+    const admin = await request(f.app).get(`/api/v1/bookings/${saved.id}`)
+      .set('Authorization', 'Bearer city-tour-test').expect(200);
+    assert.deepEqual(admin.body.booking.quote_snapshot.city_tour, quote.city_tour);
+  }
+  const ordinary = await request(f.app).post('/api/bookings/quote')
+    .send({ ...tourQuote(tourRequest(1, 3)), city_tour: undefined }).expect(200);
+  assert.equal(ordinary.body.quote.vehicle_amount, 195);
+  assert.equal(ordinary.body.quote.city_tour, undefined);
+});
+
+test('City Tour validation rejects malformed schedules and non-hourly services on both endpoints', async () => {
+  const f = fixture({ catalogValue: hourlyCatalog });
+  const tour = tourRequest(4, 3);
+  const invalidBodies = [
+    ...[null, [], { ...tour.city_tour, days: 0 }, { ...tour.city_tour, days: 31 },
+      { ...tour.city_tour, days: 1.5 }, { ...tour.city_tour, hours_per_day: 0 },
+      { ...tour.city_tour, hours_per_day: 25 }, { ...tour.city_tour, hours_per_day: '3' },
+      { ...tour.city_tour, total_hours: 13 }, { ...tour.city_tour, total_hours: undefined },
+      { ...tour.city_tour, hourly_rate: '65' }, { ...tour.city_tour, total_amount: null },
+      { ...tour.city_tour, extra: true }].map(city_tour => ({ ...tour, city_tour })),
+    { ...tour, hours: 13 }, { ...tour, hours: undefined },
+    { ...tour, city_tour: undefined, hours: 25 },
+  ];
+  const expectInvalid = async (app, body) => {
+    await request(app).post('/api/v1/bookings/quote').send(tourQuote(body)).expect(400);
+    await request(app).post('/api/bookings/checkout').send(body).expect(400);
+  };
+  for (const body of invalidBodies) { await expectInvalid(f.app, body); }
+  assert.equal(f.catalogCalls, 0);
+  await expectInvalid(fixture().app, tour);
+  assert.equal(f.bookings.size, 0);
+});
+
+test('City Tour Stripe checkout sends authoritative fare and schedule and ignores display prices on retry', async () => {
+  let params;
+  const provider = stripePaymentProvider({ webhookSecret, successUrl: 'https://example.com/success',
+    cancelUrl: 'https://example.com/cancel', client: { checkout: { sessions: { async create(payload) {
+      params = payload;
+      return { id: 'cs_test_tour', url: 'https://checkout.stripe.com/test', livemode: false,
+        expires_at: payload.expires_at, amount_total: 86350, currency: 'sgd' };
+    } } } } });
+  const f = fixture({ catalogValue: hourlyCatalog, paymentProvider: provider });
+  const tour = tourRequest(4, 3);
+  const send = body => request(f.app).post('/api/bookings/checkout').set('Idempotency-Key', 'city-tour-retry').send(body);
+  const first = await send(tour).expect(200);
+  assert.equal(first.body.amount, 863.5);
+  assert.match(params.line_items[0].price_data.product_data.description, /City Tour.*4 days × 3 hrs\/day = 12 hrs @ SGD 65\/hr/);
+  assert.equal(params.line_items[0].price_data.unit_amount, 78500);
+  for (const metadata of [params.metadata, params.payment_intent_data.metadata]) {
+    assert.equal(metadata.tour_days, '4');
+    assert.equal(metadata.hours_per_day, '3');
+    assert.equal(metadata.total_hours, '12');
+  }
+  const retry = await send({ ...tour, city_tour: { ...tour.city_tour, hourly_rate: 999, total_amount: undefined } }).expect(200);
+  assert.deepEqual(retry.body, first.body);
+  await send(tourRequest(3, 4)).expect(409);
+  const booking = f.bookings.get('city-tour-retry');
+  for (const status of ['PENDING_PAYMENT', 'PAID']) {
+    const email = bookingEmailContent({ ...booking, status });
+    assert.match(email.text, /Tour days: 4\nHours per day: 3\nTotal tour hours: 12/);
+    assert.match(email.html, /Total tour hours<\/th><td[^>]*>12<\/td>/);
+  }
+});
 
 test('Stripe and PayNow checkout notify once per booking while payment is pending', async () => {
   const f = fixture();

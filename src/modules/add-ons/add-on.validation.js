@@ -20,7 +20,7 @@ export function validateAddOn(body, creating = false) {
 export function validateQuote(body) {
   if (!object(body)) { return ['A JSON object is required.']; }
   const errors = [];
-  for (const key of Object.keys(body)) { if (!['vehicle_id', 'service_id', 'pickup', 'drop', 'add_ons', 'hours'].includes(key)) { errors.push(`${key} is not supported.`); } }
+  for (const key of Object.keys(body)) { if (!['vehicle_id', 'service_id', 'pickup', 'drop', 'add_ons', 'hours', 'city_tour'].includes(key)) { errors.push(`${key} is not supported.`); } }
   for (const key of ['pickup', 'drop']) {
     const location = body[key];
     if (!object(location) || Object.keys(location).some(field => field !== 'address') ||
@@ -29,7 +29,34 @@ export function validateQuote(body) {
     }
   }
   for (const key of ['vehicle_id', 'service_id']) { if (!id(body[key])) { errors.push(`${key} must be a positive integer.`); } }
-  if ('hours' in body && (!Number.isInteger(body.hours) || body.hours < 1 || body.hours > 24)) { errors.push('hours must be an integer between 1 and 24.'); }
+  if ('city_tour' in body) {
+    const tour = body.city_tour;
+    if (!object(tour)) { errors.push('city_tour must be an object.'); }
+    else {
+      for (const key of Object.keys(tour)) {
+        if (!['days', 'hours_per_day', 'total_hours', 'hourly_rate', 'total_amount'].includes(key)) {
+          errors.push(`city_tour.${key} is not supported.`);
+        }
+      }
+      if (!Number.isInteger(tour.days) || tour.days < 1 || tour.days > 30) {
+        errors.push('city_tour.days must be an integer between 1 and 30.');
+      }
+      if (!Number.isInteger(tour.hours_per_day) || tour.hours_per_day < 1 || tour.hours_per_day > 24) {
+        errors.push('city_tour.hours_per_day must be an integer between 1 and 24.');
+      }
+      if (!Number.isInteger(tour.total_hours) || tour.total_hours !== tour.days * tour.hours_per_day) {
+        errors.push('city_tour.total_hours must equal days multiplied by hours_per_day.');
+      }
+      if (!Number.isInteger(body.hours) || body.hours !== tour.total_hours) {
+        errors.push('hours must equal city_tour.total_hours.');
+      }
+      for (const key of ['hourly_rate', 'total_amount']) {
+        if (key in tour && !Number.isFinite(tour[key])) { errors.push(`city_tour.${key} must be a number.`); }
+      }
+    }
+  } else if ('hours' in body && (!Number.isInteger(body.hours) || body.hours < 1 || body.hours > 24)) {
+    errors.push('hours must be an integer between 1 and 24.');
+  }
   if (!Array.isArray(body.add_ons) || body.add_ons.length > 100) { errors.push('add_ons must be an array of at most 100 selections.'); }
   else {
     const seen = new Set();
