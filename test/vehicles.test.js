@@ -170,14 +170,18 @@ integration('redesigned schema supports types, per-price currency and validity w
 
 integration('add-ons persist, migrations do not reset prices, and quotes use eligible database rates', async () => {
   const seeded = await store.listAddOns();
-  assert.equal(seeded.length, 5);
+  assert.equal(seeded.length, 6);
   const night = seeded.find(item => item.code === 'NIGHT_TRAVEL');
   const stop = seeded.find(item => item.code === 'STOP_WITHIN_2KM');
+  const wheelchair = seeded.find(item => item.code === 'WHEELCHAIR');
+  assert.equal(wheelchair.price, 0);
+  assert.equal(wheelchair.pricing_type, 'FIXED');
   const target = await store.create({ name: 'Quote integration vehicle', currency: 'SGD',
     prices: Object.fromEntries((await store.listServices()).map(service => [service.code, { amount: 80 }])) });
   const arrival = (await store.listServices()).find(service => service.code === 'arrival');
   const input = { vehicle_id: target.id, service_id: arrival.id,
-    add_ons: [{ add_on_id: night.id, quantity: 1 }, { add_on_id: stop.id, quantity: 2 }] };
+    add_ons: [{ add_on_id: night.id, quantity: 1 }, { add_on_id: stop.id, quantity: 2 },
+      { add_on_id: wheelchair.id, quantity: 1 }] };
   assert.equal(calculateQuote(input, await store.getQuoteCatalog(input)).total_amount, 110);
   await store.updateAddOn(night.id, { price: 15 });
   const migrationPool = new pg.Pool({ connectionString: databaseUrl, options: '-c search_path=' + schema });
