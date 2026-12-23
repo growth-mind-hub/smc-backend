@@ -14,8 +14,13 @@ const checkoutPaymentMethod = ({ paymentType, payment_method: legacyMethod }) =>
 export function validateCheckout(body, idempotencyKey) {
   if (!object(body)) { return ['A JSON object is required.']; }
   const { customer, booking_date: bookingDate, pickup_time: pickupTime, paymentType, payment_method: legacyMethod,
-    whatsapp_opt_in: whatsappOptIn, ...quoteInput } = body;
+    whatsapp_opt_in: whatsappOptIn, passengers, luggage, ...quoteInput } = body;
   const errors = validateQuote(quoteInput);
+  for (const [field, value, min] of [['passengers', passengers, 1], ['luggage', luggage, 0]]) {
+    if (value !== undefined && (!Number.isInteger(value) || value < min || value > 100)) {
+      errors.push(`${field} must be an integer between ${min} and 100.`);
+    }
+  }
   if (bookingDate !== undefined && !validBookingDate(bookingDate)) { errors.push('booking_date must be a valid date in YYYY-MM-DD format.'); }
   if (pickupTime !== undefined && (typeof pickupTime !== 'string' || pickupTime.length !== 5 ||
     !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(pickupTime))) {
@@ -45,6 +50,8 @@ export function normalizeCheckout(body) {
     ...(body.city_tour ? { city_tour: { days: body.city_tour.days, hours_per_day: body.city_tour.hours_per_day } } : {}),
     ...(body.booking_date !== undefined ? { booking_date: body.booking_date } : {}),
     ...(body.pickup_time !== undefined ? { pickup_time: body.pickup_time } : {}),
+    ...(body.passengers !== undefined ? { passengers: body.passengers } : {}),
+    ...(body.luggage !== undefined ? { luggage: body.luggage } : {}),
     ...(body.whatsapp_opt_in !== undefined ? { whatsapp_opt_in: body.whatsapp_opt_in } : {}),
     payment_method: checkoutPaymentMethod(body) };
 }

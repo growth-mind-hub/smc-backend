@@ -73,3 +73,67 @@ Thank you for choosing Singapore Maxi Cabs!
 ```
 
 Twilio selects this template by TWILIO_WHATSAPP_CONTENT_SID, not its friendly name. Verify that the ContentSid configured in the server belongs to this exact approved template before deploying.
+
+## Template with separate charge lines
+
+Set `TWILIO_WHATSAPP_MULTILINE_CONTENT_SID` to the approved Content SID for the template below. When this variable is empty, the backend uses the nine-variable template. Multiple add-ons share the Add-ons line. Empty add-ons display as `None`, and absent distance and card charges display as zero.
+
+```text
+Greetings, {{1}}
+
+Thank you for choosing Singapore Maxi Cabs!
+Your booking has been confirmed.
+
+Phone: {{2}}
+Booking ID: {{3}}
+Vehicle: {{4}}
+From: {{5}}
+To: {{6}}
+
+Cost breakdown:
+Vehicle fare: {{7}}
+Distance charge: {{8}}
+Add-ons: {{9}}
+Card surcharge: {{10}}
+
+Total: SGD {{11}}
+
+{{12}}
+
+For assistance, call +65 8800 6006.
+```
+
+Use `Payment received. Thank you.` as the approval sample for `{{12}}`. The backend supplies the payment status at send time.
+
+## Template with passengers and luggage
+
+Set `TWILIO_WHATSAPP_BOOKING_COUNTS_CONTENT_SID` to the approved Content SID for this 14-variable template. It takes precedence over the other template settings. Missing counts display as `Not provided`, and a luggage count of zero displays as `0`.
+
+```text
+Greetings, {{1}}
+
+Thank you for choosing Singapore Maxi Cabs!
+Your booking has been confirmed.
+
+Phone: {{2}}
+Booking ID: {{3}}
+Vehicle: {{4}}
+From: {{5}}
+To: {{6}}
+Passengers: {{7}}
+Luggage: {{8}}
+
+Cost breakdown:
+Vehicle fare: {{9}}
+Distance charge: {{10}}
+Add-ons: {{11}}
+Card surcharge: {{12}}
+
+Total: SGD {{13}}
+
+{{14}}
+
+For assistance, call +65 8800 6006.
+```
+
+Use `5` and `4` as approval samples for `{{7}}` and `{{8}}`. Use `Payment received. Thank you.` for `{{14}}`.

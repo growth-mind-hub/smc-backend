@@ -22,9 +22,28 @@ export function bookingCalendar(booking) {
   const start = new Date(`${date}T${time}:00+08:00`);
   if (!Number.isFinite(start.getTime())) { return null; }
   const end = new Date(start.getTime() + 60 * 60 * 1000);
-  const title = 'Singapore Maxicabs pickup';
-  const description = `Booking ${booking.booking_number}`;
   const location = booking.pickup_address ?? '';
+  const route = [location, booking.drop_address].filter(Boolean).join(' → ');
+  const title = ['Singapore Maxicabs pickup', booking.booking_number, booking.customer_name, booking.customer_phone, route]
+    .map(value => String(value ?? '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean).join(' | ');
+  const quote = booking.quote_snapshot;
+  const tour = quote?.city_tour;
+  const details = [
+    ['Booking number', booking.booking_number],
+    ['Customer', booking.customer_name],
+    ['Pickup from', location],
+    ['Drop-off', booking.drop_address],
+    ['Pickup date', date],
+    ['Pickup time (Singapore)', time],
+    ['Vehicle', quote?.vehicle?.name],
+    ['Service', quote?.service?.name],
+    ...(tour ? [['Tour days', tour.days], ['Hours per day', tour.hours_per_day], ['Total tour hours', tour.total_hours]]
+      : [['Booked hours', booking.hours]]),
+    ['Add-ons', quote?.add_ons?.map(item => `${item.name} × ${item.quantity}`).join(', ')],
+  ];
+  const description = details.filter(([, value]) => value != null && value !== '')
+    .map(([label, value]) => `${label}: ${value}`).join('\n');
   const google = new URL('https://calendar.google.com/calendar/render');
   google.search = new URLSearchParams({ action: 'TEMPLATE', text: title, details: description, location,
     dates: `${calendarTimestamp(start)}/${calendarTimestamp(end)}`, ctz: 'Asia/Singapore' });

@@ -99,3 +99,46 @@ test('confirmation breakdown and payment status match the approved booking templ
   assert.match(values[8], /Payment pending/);
   assert.ok(values.every(value => !/[\r\n\t]/.test(value)));
 });
+
+test('Twilio receives twelve fields when the separate-charge template SID is configured', async () => {
+  const multilineContentSid = 'HX' + '5'.repeat(32);
+  const sid = 'SM' + '6'.repeat(32);
+  const payloads = [];
+  const provider = whatsappProvider({ accountSid: 'AC' + '1'.repeat(32), contentSid: 'HX' + '2'.repeat(32),
+    multilineContentSid, authToken: 'test-token', from: 'whatsapp:+6589536201', async fetchImpl(_url, options) {
+      const fields = new URLSearchParams(options.body);
+      assert.equal(fields.get('ContentSid'), multilineContentSid);
+      payloads.push(Object.values(JSON.parse(fields.get('ContentVariables'))));
+      return { ok: true, async json() { return { sid, status: 'queued' }; } };
+    } });
+  await provider.sendConfirmation(booking);
+  await provider.sendConfirmation({ ...booking, status: 'PENDING_PAYMENT', vehicle_amount_minor: 15000,
+    distance_amount_minor: 500, add_on_amount_minor: 2500, card_surcharge_minor: 1800, total_amount_minor: 19800,
+    quote_snapshot: { ...booking.quote_snapshot, add_ons: [
+      { name: 'Meet & Greet', quantity: 1, amount: 25 }, { name: 'Wheelchair', quantity: 1, amount: 0 },
+    ] } });
+  assert.deepEqual(payloads[0], ['Customer', '+6591234567', 'BK20261021001', 'Toyota Alphard / Vellfire',
+    'Airport', 'Hotel', 'SGD 80.00', 'SGD 0.00', 'None', 'SGD 0.00', '80.00', 'Payment received. Thank you.']);
+  assert.deepEqual(payloads[1].slice(6), ['SGD 150.00', 'SGD 5.00',
+    'Meet & Greet x 1: SGD 25.00; Wheelchair x 1: SGD 0.00', 'SGD 18.00', '198.00',
+    'Payment pending. We will send you payment details shortly.']);
+});
+
+test('booking-counts template sends passengers and luggage before the four charge lines', async () => {
+  const bookingCountsContentSid = 'HX' + '7'.repeat(32);
+  const payloads = [];
+  const provider = whatsappProvider({ accountSid: 'AC' + '1'.repeat(32), contentSid: 'HX' + '2'.repeat(32),
+    multilineContentSid: 'HX' + '5'.repeat(32), bookingCountsContentSid, authToken: 'test-token',
+    from: 'whatsapp:+6589536201', async fetchImpl(_url, options) {
+      const fields = new URLSearchParams(options.body);
+      assert.equal(fields.get('ContentSid'), bookingCountsContentSid);
+      payloads.push(Object.values(JSON.parse(fields.get('ContentVariables'))));
+      return { ok: true, async json() { return { sid: 'SM' + '6'.repeat(32), status: 'queued' }; } };
+    } });
+  await provider.sendConfirmation({ ...booking, passengers: 5, luggage: 0 });
+  await provider.sendConfirmation(booking);
+  assert.deepEqual(payloads[0], ['Customer', '+6591234567', 'BK20261021001', 'Toyota Alphard / Vellfire',
+    'Airport', 'Hotel', '5', '0', 'SGD 80.00', 'SGD 0.00', 'None', 'SGD 0.00', '80.00',
+    'Payment received. Thank you.']);
+  assert.deepEqual(payloads[1].slice(6, 8), ['Not provided', 'Not provided']);
+});

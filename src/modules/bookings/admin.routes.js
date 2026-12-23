@@ -14,7 +14,10 @@ const bookingStatusFilters = new Map([
   ['completed', ['COMPLETED']],
   ['cancelled', ['CANCELLED']],
 ]);
-const validId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+const bulkStatuses = statuses.filter(status => status !== 'ASSIGNED');
+const validUuid = value => typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+const validId = value => validUuid(value)
   || /^(?:SMC|BK)\d{11,}$/.test(value);
 const invalid = (req, res, message) => sendError(req, res, 400, 'INVALID_INPUT', message);
 
@@ -77,6 +80,37 @@ export function bookingAdminRoutes({ vehicleStore: store, adminApiKey, adminAuth
       store.countBookingsByStatus(),
     ]);
     return res.json({ bookings, summary });
+  });
+  router.post('/bookings/bulk', authorize, async (req, res) => {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return invalid(req, res, 'A JSON object is required.');
+    }
+    const { bookingIds, type, booking_status: status } = body;
+    if (!Array.isArray(bookingIds) || bookingIds.length < 1 || bookingIds.length > 100 ||
+      !bookingIds.every(validUuid)) {
+      return invalid(req, res, 'bookingIds must contain 1 to 100 booking UUIDs.');
+    }
+    const ids = bookingIds.map(id => id.toLowerCase());
+    if (new Set(ids).size !== ids.length) {
+      return invalid(req, res, 'bookingIds must be unique.');
+    }
+    if (!['status_change', 'delete'].includes(type) ||
+      Object.keys(body).some(key => !['bookingIds', 'type', 'booking_status'].includes(key))) {
+      return invalid(req, res, 'Use type status_change or delete with the supported fields.');
+    }
+    if (type === 'status_change' && !bulkStatuses.includes(status)) {
+      return invalid(req, res, `booking_status must be one of ${bulkStatuses.join(', ')}.`);
+    }
+    if (type === 'delete' && Object.hasOwn(body, 'booking_status')) {
+      return invalid(req, res, 'Delete requests accept bookingIds and type only.');
+    }
+    const { missing } = await store.bulkBookingAction(ids, type, status);
+    if (missing.length) {
+      return sendError(req, res, 404, 'NOT_FOUND', 'One or more bookings were not found.', missing);
+    }
+    return res.json({ success: true, type, bookingIds: ids, affected: ids.length,
+      ...(type === 'status_change' ? { booking_status: status } : {}) });
   });
   router.get('/bookings/:id', authorize, async (req, res) => {
     if (!validId(req.params.id)) { return invalid(req, res, 'Use a booking UUID or booking number.'); }

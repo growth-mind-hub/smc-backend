@@ -1,4 +1,5 @@
-import { validVehicleSlug, vehicleSlugError, validFleetNumber, fleetNumberError, validateVehicleImages } from './vehicle.validation.js';
+import { validVehicleSlug, vehicleSlugError, validFleetNumber, fleetNumberError, validateVehicleImages,
+  vehicleMetaFields, validateVehicleMeta } from './vehicle.validation.js';
 
 const isObject = body => body && typeof body === 'object' && !Array.isArray(body);
 
@@ -6,8 +7,9 @@ export function validateVehicleUpdate(body) {
   if (!isObject(body) || !Object.keys(body).length) { return ['A nonempty JSON object is required.']; }
   const errors = [];
   for (const key of Object.keys(body)) {
-    if (!['name', 'slug', 'fleetNumber', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl', 'imageUrls'].includes(key)) { errors.push(`${key} is not supported.`); }
+    if (!['name', 'slug', 'fleetNumber', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl', 'imageUrls', ...vehicleMetaFields].includes(key)) { errors.push(`${key} is not supported.`); }
   }
+  validateVehicleMeta(body, errors);
   if (!validVehicleSlug(body.slug)) { errors.push(vehicleSlugError); }
   if (!validFleetNumber(body.fleetNumber)) { errors.push(fleetNumberError); }
   if ('name' in body && (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)) {

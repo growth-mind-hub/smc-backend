@@ -178,6 +178,18 @@ export async function migrate(pool) {
       await client.query(await readFile(new URL('../db/042-wheelchair-add-on.sql', import.meta.url), 'utf8'));
       await client.query('INSERT INTO schema_migrations (version) VALUES (42)');
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 43')).rowCount) {
+      await client.query(await readFile(new URL('../db/043-vehicle-meta.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (43)');
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 44')).rowCount) {
+      await client.query(await readFile(new URL('../db/044-booking-counts.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (44)');
+    }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 45')).rowCount) {
+      await client.query(await readFile(new URL('../db/045-deactivate-wheelchair-add-on.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (45)');
+    }
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

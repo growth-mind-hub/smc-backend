@@ -146,11 +146,11 @@ test('booking deletion locks the booking and removes dependent rows in the trans
   assert.equal(await store.deleteBooking('BK20261003001'), true);
   assert.match(calls[0].sql, /FOR UPDATE/);
   assert.deepEqual(calls.slice(1).map(call => call.sql), [
-    'DELETE FROM booking_add_ons WHERE booking_id = $1',
-    'DELETE FROM stripe_webhook_events WHERE booking_id = $1',
-    'DELETE FROM bookings WHERE id = $1',
+    'DELETE FROM booking_add_ons WHERE booking_id = ANY($1::uuid[])',
+    'DELETE FROM stripe_webhook_events WHERE booking_id = ANY($1::uuid[])',
+    'DELETE FROM bookings WHERE id = ANY($1::uuid[])',
   ]);
-  assert.ok(calls.slice(1).every(call => call.values[0] === 'internal-uuid'));
+  assert.ok(calls.slice(1).every(call => call.values[0][0] === 'internal-uuid'));
   const missing = bookingRepository({}, fn => fn({ async query() { return { rows: [] }; } }));
   assert.equal(await missing.deleteBooking('BK20261003999'), false);
 });

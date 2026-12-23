@@ -64,22 +64,35 @@ test('SMTP uncertainty preserves paid payment and prevents duplicate send; missi
   assert.equal(missing.status(), undefined);
 });
 
-test('email includes booking details without passenger or luggage fields', () => {
+test('email includes booked passenger and luggage counts when provided', () => {
   const { booking } = fixture();
   const text = bookingEmailContent(booking).text;
   for (const value of ['Test Customer', 'Sedan', 'SGD 110.00']) { assert.ok(text.includes(value)); }
   const { html } = bookingEmailContent(booking);
-  assert.doesNotMatch(text, /pax|luggage/i);
-  assert.doesNotMatch(html, /pax|luggage/i);
+  assert.match(text, /Luggage: 1/);
+  assert.match(html, /Luggage<\/th><td[^>]*>1<\/td>/);
+  const withPassengers = bookingEmailContent({ ...booking, passengers: 5 });
+  assert.match(withPassengers.text, /Passengers: 5/);
+  assert.match(withPassengers.html, /Passengers<\/th><td[^>]*>5<\/td>/);
+  assert.doesNotMatch(text, /Passengers:/);
+  assert.match(bookingEmailContent({ ...booking, luggage: 0 }).text, /Luggage: 0/);
+  assert.doesNotMatch(bookingEmailContent({ ...booking, luggage: null }).text, /Luggage:/);
 });
 
-test('checkout rejects removed passenger and luggage fields', () => {
+test('checkout preserves optional passenger and luggage counts and rejects invalid counts', () => {
   const input = { customer: { name: 'Test', email: 'test@example.com', phone: '+6591234567' },
     vehicle_id: 1, service_id: 1, pickup: { address: 'Airport' }, drop: { address: 'Hotel' },
     add_ons: [], payment_method: 'STRIPE' };
   assert.deepEqual(validateCheckout(input), []);
-  assert.equal(Object.hasOwn(normalizeCheckout(input), 'pax'), false);
+  assert.equal(Object.hasOwn(normalizeCheckout(input), 'passengers'), false);
   assert.equal(Object.hasOwn(normalizeCheckout(input), 'luggage'), false);
   assert.ok(validateCheckout({ ...input, pax: 2 }).length);
-  assert.ok(validateCheckout({ ...input, luggage: 1 }).length);
+  const withCounts = { ...input, passengers: 5, luggage: 0 };
+  assert.deepEqual(validateCheckout(withCounts), []);
+  assert.equal(normalizeCheckout(withCounts).passengers, 5);
+  assert.equal(normalizeCheckout(withCounts).luggage, 0);
+  for (const invalid of [{ passengers: 0 }, { passengers: '5' }, { passengers: 101 },
+    { luggage: -1 }, { luggage: 1.5 }, { luggage: null }, { luggage: 101 }]) {
+    assert.ok(validateCheckout({ ...input, ...invalid }).length);
+  }
 });

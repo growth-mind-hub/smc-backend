@@ -1,0 +1,3 @@
+ALTER TABLE bookings
+  ADD COLUMN passengers INTEGER CHECK (passengers BETWEEN 1 AND 100),
+  ADD COLUMN luggage INTEGER CHECK (luggage BETWEEN 0 AND 100);

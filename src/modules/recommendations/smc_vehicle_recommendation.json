@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Vehicle recommendation configuration for Singapore MaxiCabs (SMC)",
+  "units": {
+    "passengers": "persons",
+    "luggages": "pieces"
+  },
+  "vehicles": [
+    {
+      "id": "e_class",
+      "name": "E Class",
+      "capacity": {
+        "minimum_recommended": {
+          "passengers": 1,
+          "luggages": 2
+        },
+        "maximum": {
+          "passengers": 2,
+          "luggages": 2
+        }
+      },
+      "recommendation_priority": 1,
+      "notes": []
+    },
+    {
+      "id": "toyota_alphard",
+      "name": "Toyota Alphard",
+      "capacity": {
+        "minimum_recommended": {
+          "passengers": 3,
+          "luggages": 2
+        },
+        "maximum": {
+          "passengers": 3,
+          "luggages": 3
+        }
+      },
+      "recommendation_priority": 2,
+      "notes": []
+    },
+    {
+      "id": "v_class",
+      "name": "V Class",
+      "capacity": {
+        "minimum_recommended": {
+          "passengers": 4,
+          "luggages": 4
+        },
+        "maximum": {
+          "passengers": 7,
+          "luggages": 7
+        }
+      },
+      "recommendation_priority": 3,
+      "notes": []
+    },
+    {
+      "id": "13_seater_13p_no_luggage",
+      "name": "13 Seater",
+      "variant": "13 passengers, 0 luggage",
+      "capacity": {
+        "minimum_recommended": {
+          "passengers": 7,
+          "luggages": 8
+        },
+        "maximum": {
+          "passengers": 13,
+          "luggages": 0
+        }
+      },
+      "recommendation_priority": 4,
+      "notes": [
+        "The supplied maximum luggage capacity is 0. This vehicle will only match requests with 0 luggage until this value is confirmed."
+      ]
+    },
+    {
+      "id": "13_seater_9p_9l",
+      "name": "13 Seater",
+      "variant": "9 passengers, 9 luggage",
+      "capacity": {
+        "minimum_recommended": {
+          "passengers": 7,
+          "luggages": 8
+        },
+        "maximum": {
+          "passengers": 9,
+          "luggages": 9
+        }
+      },
+      "recommendation_priority": 5,
+      "notes": [
+        "The supplied maximum passenger capacity is 9, although the vehicle is named 13 Seater. Confirm whether this is a separate configuration."
+      ]
+    }
+  ],
+  "recommendation_logic": {
+    "method": "capacity_filter_then_smallest_fit",
+    "input": {
+      "passengers": "integer >= 1",
+      "luggages": "integer >= 0"
+    },
+    "eligibility": {
+      "passenger_condition": "requested_passengers <= vehicle.capacity.maximum.passengers",
+      "luggage_condition": "requested_luggages <= vehicle.capacity.maximum.luggages",
+      "combined_condition": "Both passenger_condition and luggage_condition must be true."
+    },
+    "ranking": [
+      "Filter out vehicles that cannot fit the requested passengers and luggage.",
+      "Among eligible vehicles, recommend the vehicle with the smallest maximum passenger capacity that fits.",
+      "If multiple vehicles have the same passenger capacity, choose the one with the smallest maximum luggage capacity that still fits.",
+      "If there is still a tie, use recommendation_priority in ascending order."
+    ],
+    "no_match": {
+      "status": "no_suitable_vehicle",
+      "message": "No available vehicle matches the selected passenger and luggage count. Please contact the SMC team for assistance."
+    },
+    "important": [
+      "Do not treat minimum_recommended as a hard eligibility limit; it is a guidance value only.",
+      "Maximum passenger and luggage capacities are hard limits.",
+      "A maximum luggage capacity of 0 means the vehicle can carry no luggage according to the supplied data."
+    ]
+  }
+}

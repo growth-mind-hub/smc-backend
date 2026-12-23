@@ -21,6 +21,23 @@ const catalog = { vehicle_name: 'Alphard', service_name: 'Arrival', catalog_id: 
     surcharge: 0, currency: 'SGD', is_contact_support: true }] };
 const webhookSecret = 'whsec_local_test_only';
 
+test('browser checkout can send and read the idempotency key on both API prefixes', async () => {
+  const f = fixture();
+  const origin = 'https://www.singaporemaxicabs.com.sg';
+  for (const prefix of ['/api', '/api/v1']) {
+    const path = `${prefix}/bookings/checkout`;
+    const preflight = await request(f.app).options(path).set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'Content-Type, Idempotency-Key').expect(204);
+    assert.equal(preflight.headers['access-control-allow-origin'], origin);
+    assert.match(preflight.headers['access-control-allow-headers'], /Idempotency-Key/i);
+    const result = await request(f.app).post(path).set('Origin', origin)
+      .send({ ...input, paymentType: 'paynow' }).expect(200);
+    assert.match(result.headers['access-control-expose-headers'], /Idempotency-Key/i);
+    assert.ok(result.headers['idempotency-key']);
+  }
+});
+
 function fixture({ distanceProvider = async () => 29400, paymentProvider, catalogValue = catalog,
   logger = { info() {}, error() {} } } = {}) {
   const bookings = new Map();

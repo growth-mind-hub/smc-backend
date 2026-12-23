@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 
-const vehicles = [{ id: 1, name: 'MPV', passengerCapacity: 6, luggageCapacity: 4,
+const vehicles = [{ id: 1, name: 'Mercedes V-Class (New)', passengerCapacity: 7, luggageCapacity: 7,
   prices: { arrival: { catalogId: 12, amount: 80 } } }, { id: 2, name: 'Minibus' }];
 const app = createApp({ logger: { info() {}, error() {} }, vehicleStore: {
   async list() { return vehicles; },
@@ -31,12 +31,14 @@ test('no matches returns a successful empty recommendation', async () => {
   const empty = createApp({ logger: { info() {}, error() {} }, vehicleStore: { async list() { return []; } } });
   const { body } = await request(empty).get('/api/vehicles/recommend?persons=4&luggage=3').expect(200);
   assert.deepEqual(body.data, []);
+  assert.equal(body.status, 'no_suitable_vehicle');
+  assert.match(body.message, /contact the SMC team/);
 });
 
 test('vehicle list includes inactive cards without recommending them', async () => {
   const fleet = [
-    { id: 1, status: 'inactive', isActive: false, passengerCapacity: 3, luggageCapacity: 2, prices: { arrival: { amount: 80 } } },
-    { id: 2, status: 'active', isActive: true, passengerCapacity: 7, luggageCapacity: 6, prices: { arrival: { amount: 90 } } },
+    { id: 1, name: 'Mercedes E Class', status: 'inactive', isActive: false, passengerCapacity: 3, luggageCapacity: 2, prices: { arrival: { amount: 80 } } },
+    { id: 2, name: 'Mercedes V-Class (New)', status: 'active', isActive: true, passengerCapacity: 7, luggageCapacity: 7, prices: { arrival: { amount: 90 } } },
   ];
   const mixed = createApp({ logger: { info() {}, error() {} }, vehicleStore: {
     async list({ includeInactive = false } = {}) { return includeInactive ? fleet : fleet.filter(v => v.isActive); },

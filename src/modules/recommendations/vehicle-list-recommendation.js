@@ -1,3 +1,23 @@
+import { readFileSync } from 'node:fs';
+
+const policy = JSON.parse(readFileSync(new URL('./smc_vehicle_recommendation.json', import.meta.url), 'utf8'));
+const fleetNames = {
+  e_class: ['mercedes e class', 'e class'],
+  toyota_alphard: ['toyota alphard / vellfire', 'toyota alphard'],
+  v_class: ['mercedes v-class (new)', 'v class'],
+  '13_seater_13p_no_luggage': ['toyota hiace 13 seater minibus', '13 seater'],
+  '13_seater_9p_9l': ['toyota hiace 13 seater minibus', '13 seater'],
+};
+
+const profilesByName = new Map();
+for (const profile of policy.vehicles) {
+  for (const name of fleetNames[profile.id]) {
+    const profiles = profilesByName.get(name) ?? [];
+    profiles.push({ ...profile.capacity.maximum, priority: profile.recommendation_priority });
+    profilesByName.set(name, profiles);
+  }
+}
+
 export function parseRequirements(query) {
   const details = [];
   for (const key of Object.keys(query)) {
@@ -19,19 +39,35 @@ export function parseRequirements(query) {
 }
 
 export function annotateVehicles(vehicles, requirements) {
-  const passengers = vehicle => requirements.luggage > 0 && Number.isInteger(vehicle.passengerCapacityWithLuggage)
-    ? Math.min(vehicle.passengerCapacity, vehicle.passengerCapacityWithLuggage) : vehicle.passengerCapacity;
-  const suitable = vehicle => vehicle.status !== 'inactive' && vehicle.isActive !== false &&
-    Boolean((vehicle.wheelchairCapacity ?? 0) > 0) === Boolean(requirements.wheelchair) &&
-    Number.isInteger(vehicle.passengerCapacity) && passengers(vehicle) >= requirements.persons &&
-    (requirements.luggage === 0 || (Number.isInteger(vehicle.luggageCapacity) && vehicle.luggageCapacity >= requirements.luggage)) &&
-    Object.keys(vehicle.prices ?? {}).length > 0;
-  const unused = vehicle => passengers(vehicle) - requirements.persons +
-    (vehicle.luggageCapacity ?? 0) - requirements.luggage;
-  const candidates = requirements ? vehicles.filter(suitable).sort((a, b) =>
-    (a.recommendationPriority ?? 100) - (b.recommendationPriority ?? 100) ||
-    unused(a) - unused(b) || a.passengerCapacity - b.passengerCapacity ||
-    (a.luggageCapacity ?? 0) - (b.luggageCapacity ?? 0) || a.id - b.id) : [];
+  const candidates = [];
+  if (requirements) {
+    for (const vehicle of vehicles) {
+      if (vehicle.status === 'inactive' || vehicle.isActive === false || !Object.keys(vehicle.prices ?? {}).length) { continue; }
+      if ((vehicle.wheelchairCapacity > 0) !== Boolean(requirements.wheelchair)) { continue; }
+      const profiles = requirements.wheelchair
+        ? [wheelchairProfile(vehicle, requirements.luggage)]
+        : profilesByName.get(vehicle.name?.trim().toLowerCase()) ?? [];
+      for (const profile of profiles) {
+        if (profile.passengers >= requirements.persons && profile.luggages >= requirements.luggage) {
+          candidates.push({ ...profile, id: vehicle.id });
+        }
+      }
+    }
+  }
+  candidates.sort(requirements?.wheelchair
+    ? (a, b) => a.priority - b.priority || a.passengers + a.luggages - b.passengers - b.luggages ||
+      a.passengers - b.passengers || a.luggages - b.luggages || a.id - b.id
+    : (a, b) => a.passengers - b.passengers || a.luggages - b.luggages || a.priority - b.priority || a.id - b.id);
   const best = candidates[0];
-  return { data: vehicles.map(vehicle => ({ ...vehicle, recommendation: best?.id === vehicle.id })) };
+  return { data: vehicles.map(vehicle => ({ ...vehicle, recommendation: best?.id === vehicle.id })),
+    ...(requirements && !best ? policy.recommendation_logic.no_match : {}) };
+}
+function wheelchairProfile(vehicle, luggage) {
+  const capacity = Number.isInteger(vehicle.passengerCapacity) ? vehicle.passengerCapacity : -1;
+  return {
+    passengers: luggage > 0 && Number.isInteger(vehicle.passengerCapacityWithLuggage)
+      ? Math.min(capacity, vehicle.passengerCapacityWithLuggage) : capacity,
+    luggages: Number.isInteger(vehicle.luggageCapacity) ? vehicle.luggageCapacity : 0,
+    priority: vehicle.recommendationPriority ?? 100,
+  };
 }

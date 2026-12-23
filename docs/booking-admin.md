@@ -56,3 +56,10 @@ Missing bookings return 404, invalid input 400, invalid/missing tokens 401, and 
 ## Booking number prefix
 
 Migration 030 makes new public booking numbers start with SMC (for example SMC20261111001). It preserves the existing Singapore-date format and sequence. Existing BK booking numbers remain unchanged and are accepted by admin reads/updates/deletes, email and WhatsApp trigger endpoints. Internal booking UUIDs are unchanged. Apply the migration before expecting the new prefix in checkout responses or emails.
+## Bulk booking actions
+
+Send `POST /api/bookings/bulk` or `POST /api/v1/bookings/bulk` with an admin Bearer token and `Content-Type: application/json`. Supply 1 to 100 distinct booking UUIDs in `bookingIds`.
+
+For `type: "status_change"`, supply `booking_status` as `NEW`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, or `CANCELLED`. For `type: "delete"`, supply only `type` and `bookingIds`.
+
+A successful request returns HTTP 200 with `success`, `type`, `bookingIds`, and `affected`. Status changes also return `booking_status`. If any booking is missing, the API returns HTTP 404 with its UUID in the error details and applies no changes. Bulk status changes update booking records only.

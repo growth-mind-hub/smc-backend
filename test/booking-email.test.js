@@ -62,6 +62,8 @@ test('email body escapes stored HTML and shows the final total without a surchar
   assert.doesNotMatch(content.html, /card surcharge/i);
   assert.ok(content.text.includes('Total booking amount: SGD 110.00'));
   assert.ok(content.text.includes('Payment status: PAID'));
+  assert.match(content.html, /href="https:\/\/wa\.me\/6588006006"[^>]*>Contact support<\/a>/);
+  assert.ok(content.text.includes('https://wa.me/6588006006'));
   assert.equal(content.attachments, undefined);
   assert.doesNotMatch(content.html, /Add to calendar/);
 });
@@ -69,11 +71,26 @@ test('email body escapes stored HTML and shows the final total without a surchar
 test('dated bookings include calendar buttons and an iCalendar attachment in the correct time zone', () => {
   const scheduled = { ...booking, booking_date: '2026-12-05', pickup_time: '00:30', hours: 3,
     pickup_address: 'Terminal 1, Changi; Pickup\nDoor 2' };
-  const content = bookingEmailContent(scheduled, bookingCalendar(scheduled));
+  const calendar = bookingCalendar(scheduled);
+  const content = bookingEmailContent(scheduled, calendar);
   const [attachment] = content.attachments;
   assert.equal(attachment.filename, 'pickup-calendar.ics');
   assert.match(attachment.content, /DTSTART:20261204T163000Z\r\nDTEND:20261204T173000Z/);
   assert.ok(attachment.content.includes('LOCATION:Terminal 1\\, Changi\\; Pickup\\nDoor 2'));
+  const description = [
+    'Booking number: BK20261021001', 'Customer: <script>Customer</script>',
+    'Pickup from: Terminal 1, Changi; Pickup\nDoor 2', 'Drop-off: Hotel',
+    'Pickup date: 2026-12-05', 'Pickup time (Singapore): 00:30',
+    'Vehicle: Car', 'Service: Arrival', 'Booked hours: 3',
+  ].join('\n');
+  assert.equal(calendar.google.searchParams.get('details'), description);
+  assert.equal(calendar.outlook.searchParams.get('body'), description);
+  const title = 'Singapore Maxicabs pickup | BK20261021001 | <script>Customer</script> | +6591234567 | Terminal 1, Changi; Pickup Door 2 → Hotel';
+  assert.equal(calendar.google.searchParams.get('text'), title);
+  assert.equal(calendar.outlook.searchParams.get('subject'), title);
+  const unfolded = attachment.content.replace(/\r\n /g, '');
+  assert.ok(unfolded.includes('SUMMARY:' + title.replace(/[,;]/g, '\\$&') + '\r\n'));
+  assert.ok(unfolded.includes('DESCRIPTION:' + description.replace(/[,;]/g, '\\$&').replace(/\n/g, '\\n') + '\r\n'));
   assert.match(content.html, /calendar\.google\.com\/calendar\/render/);
   assert.match(content.html, /outlook\.live\.com\/calendar\/0\/deeplink\/compose/);
   assert.match(content.text, /Pickup time \(Singapore\): 00:30/);

@@ -6,6 +6,7 @@ import { bookingCalendar } from './booking-calendar.js';
 
 const emailAddress = value => typeof value === 'string' && value.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value);
 const bookingInbox = 'booking@singaporemaxicabs.com.sg';
+const supportWhatsappUrl = 'https://wa.me/6588006006';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
@@ -22,6 +23,7 @@ export function bookingEmailContent(booking, calendar = null) {
     ['Vehicle', booking.quote_snapshot?.vehicle?.name], ['Service', booking.quote_snapshot?.service?.name],
     ['Pickup date', booking.booking_date], ['Pickup time (Singapore)', booking.pickup_time],
     ['Pickup', booking.pickup_address], ['Drop-off', booking.drop_address],
+    ['Passengers', booking.passengers], ['Luggage', booking.luggage],
     ...(tour ? [['Tour days', tour.days], ['Hours per day', tour.hours_per_day], ['Total tour hours', tour.total_hours]]
       : [['Hours', booking.hours]]),
     ['Distance', booking.distance_meters == null ? null : `${booking.distance_meters / 1000} km`],
@@ -36,9 +38,9 @@ export function bookingEmailContent(booking, calendar = null) {
   return {
     ...(calendar ? { attachments: [calendar.attachment] } : {}),
     subject: `${booking.status === 'PAID' ? 'Payment received' : 'Booking confirmation'} - ${String(booking.booking_number).replace(/[\r\n]/g, '')}`,
-    text: `Thank you for booking with Singapore Maxicabs.\n\n${details.map(([label, value]) => `${label}: ${value}`).join('\n')}${calendarText}\n\nNeed help? Contact support: booking@singaporemaxicabs.com.sg or call +65 8800 6006. You can also reply to this email.`,
+    text: `Thank you for booking with Singapore Maxicabs.\n\n${details.map(([label, value]) => `${label}: ${value}`).join('\n')}${calendarText}\n\nNeed help? Contact support on WhatsApp: ${supportWhatsappUrl}\nEmail booking@singaporemaxicabs.com.sg or call +65 8800 6006. You can also reply to this email.`,
     html: `<h2>Singapore Maxicabs — Booking confirmation</h2><p>Thank you for your booking.</p><table>${details.map(([label, value]) =>
-      `<tr><th scope="row" style="text-align:left;padding:6px">${escapeHtml(label)}</th><td style="padding:6px">${escapeHtml(value)}</td></tr>`).join('')}</table>${calendarHtml}<hr style="border:0;border-top:1px solid #ddd;margin:24px 0"><p>Need help with your booking?</p><p><a href="mailto:booking@singaporemaxicabs.com.sg" style="display:inline-block;background:#174a73;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px">Contact support</a></p><p><a href="mailto:booking@singaporemaxicabs.com.sg">booking@singaporemaxicabs.com.sg</a><br>Call: <a href="tel:+6588006006">+65 8800 6006</a><br>You can also reply to this email.</p>`,
+      `<tr><th scope="row" style="text-align:left;padding:6px">${escapeHtml(label)}</th><td style="padding:6px">${escapeHtml(value)}</td></tr>`).join('')}</table>${calendarHtml}<hr style="border:0;border-top:1px solid #ddd;margin:24px 0"><p>Need help with your booking?</p><p><a href="${supportWhatsappUrl}" style="display:inline-block;background:#174a73;color:#fff;padding:12px 20px;text-decoration:none;border-radius:4px">Contact support</a></p><p><a href="mailto:booking@singaporemaxicabs.com.sg">booking@singaporemaxicabs.com.sg</a><br>Call: <a href="tel:+6588006006">+65 8800 6006</a><br>You can also reply to this email.</p>`,
   };
 }
 
