@@ -67,9 +67,17 @@ test('booking reads and updates require login and work across aliases', async ()
   const pending = await request(app).get('/api/v1/bookings?status=pending&limit=1')
     .set('Authorization', token).expect(200);
   assert.deepEqual(pending.body.bookings, [booking]);
+  assert.equal(pending.body.total, 17);
+  assert.equal(pending.body.limit, 1);
+  assert.equal(pending.body.offset, 0);
   const confirmed = await request(app).get('/api/v1/bookings?status=confirmed')
     .set('Authorization', token).expect(200);
   assert.deepEqual(confirmed.body.bookings, []);
+  assert.equal(confirmed.body.total, 25);
+  const pastEnd = await request(app).get('/api/v1/bookings?limit=2&offset=200').set('Authorization', token).expect(200);
+  assert.deepEqual(pastEnd.body.bookings, []);
+  assert.equal(pastEnd.body.total, 120);
+  assert.equal(pastEnd.body.offset, 200);
   assert.deepEqual(confirmed.body.summary, pending.body.summary);
   await request(app).get('/api/v1/bookings?status=paid').set('Authorization', token).expect(400);
   for (const prefix of ['/api', '/api/v1']) {
@@ -78,7 +86,7 @@ test('booking reads and updates require login and work across aliases', async ()
       await request(app).get(prefix + path).set('Authorization', 'Bearer invalid').expect(401);
       const response = await request(app).get(prefix + path).set('Authorization', token).expect(200);
       if (path === '/bookings') {
-        assert.deepEqual(response.body, { bookings: [booking],
+        assert.deepEqual(response.body, { bookings: [booking], total: 120, limit: 50, offset: 0,
           summary: { totalbooking: 120, pending: 17, confirmed: 25, in_progress: 8, completed: 64, cancelled: 6 } });
       }
     }

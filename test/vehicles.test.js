@@ -62,6 +62,22 @@ integration('admin bulk booking status changes and deletion are atomic', async (
   const { body } = await bulk('/api/v1', statusChange).expect(200);
   assert.equal(body.affected, 2);
   for (const id of bookingIds) { assert.equal((await store.getBooking(id)).booking_status, 'IN_PROGRESS'); }
+  for (const prefix of ['/api', '/api/v1']) {
+    const listPage = async query => (await request(bulkApp).get(`${prefix}/bookings?${query}`)
+      .set('Authorization', auth).expect(200)).body;
+    const first = await listPage('status=in_progress&limit=1&offset=0');
+    const second = await listPage('status=in_progress&limit=1&offset=1');
+    assert.equal(first.limit, 1);
+    assert.equal(second.offset, 1);
+    assert.deepEqual([first.total, second.total], [2, 2]);
+    assert.deepEqual(new Set([first.bookings[0].id, second.bookings[0].id]), new Set(bookingIds));
+    const empty = await listPage('status=in_progress&limit=1&offset=2');
+    assert.deepEqual(empty.bookings, []);
+    assert.equal(empty.total, 2);
+    const confirmed = await listPage('status=confirmed&limit=1');
+    assert.equal(confirmed.total, 0);
+    assert.equal(confirmed.summary.totalbooking, 2);
+  }
   await bulk('/api', { bookingIds: incomplete, type: 'delete' }).expect(404);
   assert.ok(await store.getBooking(bookingIds[0]));
   await bulk('/api', { bookingIds, type: 'delete', booking_status: 'COMPLETED' }).expect(400);
@@ -135,7 +151,10 @@ integration('fleet includes all supplied rates and qualifications', async () => 
 integration('create and retrieve exact decimal price; reject duplicate names', async () => {
   const imageUrls = ['https://example.com/front.jpg', 'https://example.com/interior.jpg'];
   const metadata = { meta_title: 'New MPV Singapore', meta_description: 'Book a private MPV.', meta_keywords: 'MPV, Singapore' };
-  const res = await post({ ...vehicle, ...metadata, slug: 'custom-fleet-slug', imageUrls, fleetNumber: 'SMC-001' }).expect(201);
+  const res = await post({ ...vehicle, ...metadata, slug: 'custom-fleet-slug', imageUrls, fleetNumber: 'SMC-001',
+    driverName: 'Ahmad Rizal', driverPhone: '+65 9101 1234' }).expect(201);
+  assert.equal(res.body.vehicle.driverName, 'Ahmad Rizal');
+  assert.equal(res.body.vehicle.driverPhone, '+65 9101 1234');
   for (const [field, value] of Object.entries(metadata)) { assert.equal(res.body.vehicle[field], value); }
   assert.equal(res.body.vehicle.slug, 'custom-fleet-slug');
   assert.equal(res.body.vehicle.fleetNumber, 'SMC-001');
@@ -144,8 +163,10 @@ integration('create and retrieve exact decimal price; reject duplicate names', a
   assert.equal(res.body.vehicle.prices.arrival.amountMinor, 9025);
   const saved = await request(app).get(res.headers.location).expect(200);
   assert.deepEqual(saved.body.vehicle, res.body.vehicle);
-  const updated = await request(app).put(res.headers.location).set('Authorization', 'Bearer test-secret')
-    .send({ fleetNumber: 'SMC-002', meta_title: 'Private MPV', meta_keywords: null }).expect(200);
+  const updated = await request(app).patch(res.headers.location).set('Authorization', 'Bearer test-secret')
+    .send({ name: 'New MPV', slug: 'custom-fleet-slug', description: 'Private MPV service', passengerCapacity: 6,
+      luggageCapacity: 3, status: 'active', fleetNumber: 'SMC-002', meta_title: 'Private MPV',
+      meta_keywords: null, driverName: 'New Driver' }).expect(200);
   assert.equal(updated.body.vehicle.fleetNumber, 'SMC-002');
   const list = await request(app).get(endpoint).expect(200);
   const listed = list.body.data.find(item => item.id === updated.body.vehicle.id);
@@ -153,6 +174,13 @@ integration('create and retrieve exact decimal price; reject duplicate names', a
   assert.equal(listed.meta_title, 'Private MPV');
   assert.equal(listed.meta_description, metadata.meta_description);
   assert.equal(listed.meta_keywords, null);
+  assert.equal(listed.driverName, 'New Driver');
+  assert.equal(listed.driverPhone, '+65 9101 1234');
+  const cleared = await request(app).put(res.headers.location).set('Authorization', 'Bearer test-secret')
+    .send({ driverPhone: null }).expect(200);
+  assert.equal(cleared.body.vehicle.driverPhone, null);
+  await request(app).patch(res.headers.location).set('Authorization', 'Bearer test-secret')
+    .send({ driverPhone: 91011234 }).expect(400);
   await request(app).patch(res.headers.location).set('Authorization', 'Bearer test-secret')
     .send({ meta_keywords: ['MPV'] }).expect(400);
   await post({ ...vehicle, name: ' new mpv ' }).expect(409);

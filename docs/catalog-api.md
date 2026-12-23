@@ -46,6 +46,8 @@ Vehicle PUT and PATCH update only the supplied fields. Update currency through t
 
 Include `"fleetNumber": "SMC-001"` in the fleet creation payload. The optional value is a string of up to 40 characters that contains both letters and digits. Hyphens can separate groups. The API preserves the submitted case and leading zeros. Existing vehicles return `null` until a number is set. To clear the field, send `{"fleetNumber":null}` in a PUT or PATCH request.
 
+Fleet create, PUT and PATCH also accept optional `driverName` and `driverPhone` strings. Vehicle list and detail responses include both fields. Omit a field during an update to keep its value. Send `null` or an empty string to clear it. Formatted numbers such as `+65 9101 1234` are supported.
+
 ```bash
 curl -X PUT "$BASE_URL/api/v1/vehicles/5" \
   -H "Authorization: Bearer $TOKEN" \

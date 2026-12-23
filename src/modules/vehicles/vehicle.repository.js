@@ -13,6 +13,7 @@ function mapRows(rows) {
     if (!vehicles.has(row.id)) {vehicles.set(row.id, {
       id: row.id, name: row.name, slug: row.slug ?? null, fleetNumber: row.fleet_number ?? null, description: row.description,
       meta_title: row.meta_title ?? null, meta_description: row.meta_description ?? null, meta_keywords: row.meta_keywords ?? null,
+      driverName: row.driver_name ?? null, driverPhone: row.driver_phone ?? null,
       imageUrls: row.image_urls?.length ? row.image_urls : imageGallery({ imageUrl: row.image_url }),
       passengerCapacity: row.passenger_capacity, currency: null,
       passengerCapacityWithLuggage: row.passenger_capacity_with_luggage,
@@ -69,10 +70,11 @@ export async function openVehicleStore(connectionString = process.env.DATABASE_U
     const imageUrls = imageGallery(vehicle);
     const { rows: [row] } = await client.query(
       `INSERT INTO vehicles (name, description, passenger_capacity, luggage_capacity, status, vehicle_type_id,
-        image_url, slug, image_urls, fleet_number, meta_title, meta_description, meta_keywords)
-        VALUES ($1, $2, $3, $4, $5, $6, ($7::text[])[1], $8, $7, $9, $10, $11, $12) RETURNING id`,
+        image_url, slug, image_urls, fleet_number, meta_title, meta_description, meta_keywords, driver_name, driver_phone)
+        VALUES ($1, $2, $3, $4, $5, $6, ($7::text[])[1], $8, $7, $9, $10, $11, $12, $13, $14) RETURNING id`,
       [vehicle.name, vehicle.description ?? '', vehicle.passengerCapacity ?? null, vehicle.luggageCapacity ?? null, vehicle.status ?? (vehicle.isActive === false ? 'inactive' : 'active'), vehicle.vehicleTypeId ?? null, imageUrls, vehicle.slug ?? null, vehicle.fleetNumber ?? null,
-        vehicle.meta_title ?? null, vehicle.meta_description ?? null, vehicle.meta_keywords ?? null]);
+        vehicle.meta_title ?? null, vehicle.meta_description ?? null, vehicle.meta_keywords ?? null,
+        vehicle.driverName?.trim() || null, vehicle.driverPhone?.trim() || null]);
     for (const { code: service, id: serviceId } of serviceRows) {
       const price = vehicle.prices[service];
       await client.query('INSERT INTO vehicle_service_prices (vehicle_id, service_id, price, currency, is_from, minimum_hours, eight_hour_amount, three_hour_amount) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
@@ -126,7 +128,9 @@ export async function openVehicleStore(connectionString = process.env.DATABASE_U
         fleet_number = CASE WHEN $15 THEN $16 ELSE fleet_number END,
         meta_title = CASE WHEN $17 THEN $18 ELSE meta_title END,
         meta_description = CASE WHEN $19 THEN $20 ELSE meta_description END,
-        meta_keywords = CASE WHEN $21 THEN $22 ELSE meta_keywords END
+        meta_keywords = CASE WHEN $21 THEN $22 ELSE meta_keywords END,
+        driver_name = CASE WHEN $23 THEN $24 ELSE driver_name END,
+        driver_phone = CASE WHEN $25 THEN $26 ELSE driver_phone END
         WHERE id = $1 RETURNING id`,
       [id, body.name?.trim() ?? null, body.description ?? null, Object.hasOwn(body, 'passengerCapacity'), body.passengerCapacity ?? null,
         Object.hasOwn(body, 'luggageCapacity'), body.luggageCapacity ?? null, body.status ?? (body.isActive === undefined ? null : body.isActive ? 'active' : 'inactive'),
@@ -135,7 +139,9 @@ export async function openVehicleStore(connectionString = process.env.DATABASE_U
         Object.hasOwn(body, 'slug'), body.slug ?? null, Object.hasOwn(body, 'fleetNumber'), body.fleetNumber ?? null,
         Object.hasOwn(body, 'meta_title'), body.meta_title ?? null,
         Object.hasOwn(body, 'meta_description'), body.meta_description ?? null,
-        Object.hasOwn(body, 'meta_keywords'), body.meta_keywords ?? null]);
+        Object.hasOwn(body, 'meta_keywords'), body.meta_keywords ?? null,
+        Object.hasOwn(body, 'driverName'), body.driverName?.trim() || null,
+        Object.hasOwn(body, 'driverPhone'), body.driverPhone?.trim() || null]);
       return result.rowCount ? get(id, client) : null;
     }),
     setPrice: (id, service, price) => transaction(async client => {

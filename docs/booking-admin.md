@@ -29,7 +29,7 @@ Send an `Idempotency-Key` header for safe retries. Identical retries return 200 
 
 `DELETE /api/v1/bookings/:id` permanently deletes a booking and its add-on snapshots and webhook receipts. Accepts a UUID or booking number; returns 204 with no body, or 404 if missing. No request body or Content-Type header is required. This does not refund payments or expire Stripe Checkout sessions; a pending session may still accept payment after deletion. Later webhooks for a deleted booking are ignored. Deletion also removes its idempotency key, so retrying checkout with that key can create a new booking.
 
-- `GET /api/v1/bookings?limit=50&offset=0` returns `{ "bookings": [...] }`, newest first. Limit is 1–100, default 50.
+- `GET /api/v1/bookings?limit=50&offset=0` returns `bookings`, `summary`, `total`, `limit`, and `offset`. Bookings are newest first. Limit is 1–100, default 50. Total counts all bookings matching the status filter, even if the requested page is empty. The summary covers all statuses.
 - `GET /api/v1/bookings/:id` returns `{ "booking": {...} }`. Use the UUID or booking number.
 - `PATCH /api/v1/bookings/:id` updates operational status and/or driver details and returns `{ "booking": {...} }`.
 

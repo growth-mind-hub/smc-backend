@@ -1,4 +1,14 @@
 export const vehicleMetaFields = ['meta_title', 'meta_description', 'meta_keywords'];
+export const vehicleDriverFields = ['driverName', 'driverPhone'];
+
+export function validateVehicleDriver(body, errors) {
+  for (const [field, limit] of [['driverName', 150], ['driverPhone', 50]]) {
+    const value = body[field];
+    if (value != null && (typeof value !== 'string' || value.length > limit || value.includes('\u0000') || /[\r\n]/.test(value))) {
+      errors.push(`${field} must be null or a single-line string of at most ${limit} characters.`);
+    }
+  }
+}
 
 export function validateVehicleMeta(body, errors) {
   for (const field of vehicleMetaFields) {
@@ -33,8 +43,9 @@ export function validateVehicle(body, serviceRows) {
   const services = serviceRows.map(s => s.code);
   const errors = [];
   if (!body || typeof body !== 'object' || Array.isArray(body)) {return ['A JSON object is required.'];}
-  for (const key of Object.keys(body)) {if (!['name', 'slug', 'fleetNumber', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl', 'imageUrls', 'currency', 'prices', ...vehicleMetaFields].includes(key)) {errors.push(`${key} is not supported.`);}}
+  for (const key of Object.keys(body)) {if (!['name', 'slug', 'fleetNumber', 'description', 'passengerCapacity', 'luggageCapacity', 'isActive', 'status', 'vehicleTypeId', 'imageUrl', 'imageUrls', 'currency', 'prices', ...vehicleMetaFields, ...vehicleDriverFields].includes(key)) {errors.push(`${key} is not supported.`);}}
   validateVehicleMeta(body, errors);
+  validateVehicleDriver(body, errors);
   if (!validVehicleSlug(body.slug)) { errors.push(vehicleSlugError); }
   if (!validFleetNumber(body.fleetNumber)) { errors.push(fleetNumberError); }
   if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120) {errors.push('name must contain 1 to 120 characters.');}

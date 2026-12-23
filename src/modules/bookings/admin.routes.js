@@ -79,7 +79,8 @@ export function bookingAdminRoutes({ vehicleStore: store, adminApiKey, adminAuth
       store.listBookings(Number(limit), Number(offset), matchingStatuses),
       store.countBookingsByStatus(),
     ]);
-    return res.json({ bookings, summary });
+    return res.json({ bookings, summary, total: summary[status ?? 'totalbooking'],
+      limit: Number(limit), offset: Number(offset) });
   });
   router.post('/bookings/bulk', authorize, async (req, res) => {
     const body = req.body;

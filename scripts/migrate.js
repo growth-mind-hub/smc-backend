@@ -190,6 +190,10 @@ export async function migrate(pool) {
       await client.query(await readFile(new URL('../db/045-deactivate-wheelchair-add-on.sql', import.meta.url), 'utf8'));
       await client.query('INSERT INTO schema_migrations (version) VALUES (45)');
     }
+    if (!(await client.query('SELECT version FROM schema_migrations WHERE version = 46')).rowCount) {
+      await client.query(await readFile(new URL('../db/046-vehicle-driver-details.sql', import.meta.url), 'utf8'));
+      await client.query('INSERT INTO schema_migrations (version) VALUES (46)');
+    }
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
