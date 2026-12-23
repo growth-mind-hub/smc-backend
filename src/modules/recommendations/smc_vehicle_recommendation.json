@@ -91,6 +91,127 @@
       "notes": [
         "The supplied maximum passenger capacity is 9, although the vehicle is named 13 Seater. Confirm whether this is a separate configuration."
       ]
+    },
+    {
+      "id": "15_seater_10p_8l",
+      "name": "15 Seater",
+      "capacity": {
+        "maximum": {
+          "passengers": 10,
+          "luggages": 8
+        }
+      },
+      "recommendation_priority": 15
+    },
+    {
+      "id": "15_seater_12p_6l",
+      "name": "15 Seater",
+      "capacity": {
+        "maximum": {
+          "passengers": 12,
+          "luggages": 6
+        }
+      },
+      "recommendation_priority": 15
+    },
+    {
+      "id": "15_seater_15p_0l",
+      "name": "15 Seater",
+      "capacity": {
+        "maximum": {
+          "passengers": 15,
+          "luggages": 0
+        }
+      },
+      "recommendation_priority": 15
+    },
+    {
+      "id": "18_seater_13p_8l",
+      "name": "18 Seater",
+      "capacity": {
+        "maximum": {
+          "passengers": 13,
+          "luggages": 8
+        }
+      },
+      "recommendation_priority": 18
+    },
+    {
+      "id": "18_seater_15p_6l",
+      "name": "18 Seater",
+      "capacity": {
+        "maximum": {
+          "passengers": 15,
+          "luggages": 6
+        }
+      },
+      "recommendation_priority": 18
+    },
+    {
+      "id": "18_seater_18p_0l",
+      "name": "18 Seater",
+      "capacity": {
+        "maximum": {
+          "passengers": 18,
+          "luggages": 0
+        }
+      },
+      "recommendation_priority": 18
+    },
+    {
+      "id": "23_seater_16p_10l",
+      "name": "23 Seater Coaches",
+      "capacity": {
+        "maximum": {
+          "passengers": 16,
+          "luggages": 10
+        }
+      },
+      "recommendation_priority": 23
+    },
+    {
+      "id": "23_seater_20p_6l",
+      "name": "23 Seater Coaches",
+      "capacity": {
+        "maximum": {
+          "passengers": 20,
+          "luggages": 6
+        }
+      },
+      "recommendation_priority": 23
+    },
+    {
+      "id": "23_seater_23p_0l",
+      "name": "23 Seater Coaches",
+      "capacity": {
+        "maximum": {
+          "passengers": 23,
+          "luggages": 0
+        }
+      },
+      "recommendation_priority": 23
+    },
+    {
+      "id": "40_seater_21p_30l",
+      "name": "40 Seater Coaches",
+      "capacity": {
+        "maximum": {
+          "passengers": 21,
+          "luggages": 30
+        }
+      },
+      "recommendation_priority": 40
+    },
+    {
+      "id": "40_seater_40p_0l",
+      "name": "40 Seater Coaches",
+      "capacity": {
+        "maximum": {
+          "passengers": 40,
+          "luggages": 0
+        }
+      },
+      "recommendation_priority": 40
     }
   ],
   "recommendation_logic": {
@@ -106,7 +227,7 @@
     },
     "ranking": [
       "Filter out vehicles that cannot fit the requested passengers and luggage.",
-      "Among eligible vehicles, recommend the vehicle with the smallest maximum passenger capacity that fits.",
+      "Among vehicles with a fitting configuration, recommend the vehicle with the smallest overall seating capacity.",
       "If multiple vehicles have the same passenger capacity, choose the one with the smallest maximum luggage capacity that still fits.",
       "If there is still a tie, use recommendation_priority in ascending order."
     ],

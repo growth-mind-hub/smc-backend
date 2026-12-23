@@ -11,12 +11,14 @@ const fleetNames = {
 
 const profilesByName = new Map();
 for (const profile of policy.vehicles) {
-  for (const name of fleetNames[profile.id]) {
+  for (const name of fleetNames[profile.id] ?? [profile.name.toLowerCase()]) {
     const profiles = profilesByName.get(name) ?? [];
     profiles.push({ ...profile.capacity.maximum, priority: profile.recommendation_priority });
     profilesByName.set(name, profiles);
   }
 }
+const seatsByName = new Map([...profilesByName].map(([name, profiles]) =>
+  [name, Math.max(...profiles.map(profile => profile.passengers))]));
 
 export function parseRequirements(query) {
   const details = [];
@@ -44,12 +46,13 @@ export function annotateVehicles(vehicles, requirements) {
     for (const vehicle of vehicles) {
       if (vehicle.status === 'inactive' || vehicle.isActive === false || !Object.keys(vehicle.prices ?? {}).length) { continue; }
       if ((vehicle.wheelchairCapacity > 0) !== Boolean(requirements.wheelchair)) { continue; }
+      const name = vehicle.name?.trim().toLowerCase();
       const profiles = requirements.wheelchair
         ? [wheelchairProfile(vehicle, requirements.luggage)]
-        : profilesByName.get(vehicle.name?.trim().toLowerCase()) ?? [];
+        : profilesByName.get(name) ?? [];
       for (const profile of profiles) {
         if (profile.passengers >= requirements.persons && profile.luggages >= requirements.luggage) {
-          candidates.push({ ...profile, id: vehicle.id });
+          candidates.push({ ...profile, seats: seatsByName.get(name), id: vehicle.id });
         }
       }
     }
@@ -57,7 +60,7 @@ export function annotateVehicles(vehicles, requirements) {
   candidates.sort(requirements?.wheelchair
     ? (a, b) => a.priority - b.priority || a.passengers + a.luggages - b.passengers - b.luggages ||
       a.passengers - b.passengers || a.luggages - b.luggages || a.id - b.id
-    : (a, b) => a.passengers - b.passengers || a.luggages - b.luggages || a.priority - b.priority || a.id - b.id);
+    : (a, b) => a.seats - b.seats || a.luggages - b.luggages || a.priority - b.priority || a.id - b.id);
   const best = candidates[0];
   return { data: vehicles.map(vehicle => ({ ...vehicle, recommendation: best?.id === vehicle.id })),
     ...(requirements && !best ? policy.recommendation_logic.no_match : {}) };

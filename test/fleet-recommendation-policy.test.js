@@ -42,11 +42,21 @@ test('13-seater supports thirteen without luggage or nine passengers with nine b
   assert.equal(best(7, 8), 6);
   assert.equal(best(9, 9), 6);
   assert.equal(best(13, 0), 6);
-  assert.equal(best(10, 1), undefined);
-  assert.equal(best(9, 10), undefined);
+  assert.equal(best(10, 1), 9);
+  assert.equal(best(9, 10), 9);
+});
+test('larger vehicles match documented passenger and luggage combinations', () => {
+  const expanded = [...fleet, vehicle(15, '15 Seater', 15, 8, 12, 35), vehicle(18, '18 Seater', 18, 8, 15, 36)];
+  for (const [persons, luggage, id] of [
+    [10, 8, 15], [12, 6, 15], [12, 7, 18], [15, 6, 18], [16, 10, 9],
+    [16, 11, 10], [20, 6, 9], [20, 7, 10], [21, 30, 10], [22, 1, undefined],
+    [21, 0, 9], [23, 0, 9], [25, 0, 10], [40, 0, 10], [40, 1, undefined],
+  ]) {
+    assert.equal(best(persons, luggage, false, expanded), id, `${persons} passengers, ${luggage} bags`);
+  }
 });
 test('unlisted vehicles remain visible when the supplied profiles have no match', () => {
-  const result = annotateVehicles(fleet, { persons: 19, luggage: 0 });
+  const result = annotateVehicles(fleet, { persons: 41, luggage: 0 });
   assert.equal(result.status, 'no_suitable_vehicle');
   assert.match(result.message, /contact the SMC team/);
   assert.equal(result.data.length, fleet.length);

@@ -6,7 +6,7 @@ The response contains success, requirements and data. Vehicle lists are returned
 
 GET /api/vehicles returns active and inactive vehicles, including their status and isActive fields. GET /api/vehicles/recommend returns active vehicles only. Only active vehicles with a current price can be recommended. Without counts, every recommendation flag is false. If no vehicle fits the requested counts, every flag is false and the response includes `status: "no_suitable_vehicle"` and a support message.
 
-Standard recommendations use [the SMC JSON policy](../src/modules/recommendations/smc_vehicle_recommendation.json). The maximum passenger and bag counts are hard limits. Minimum recommended counts are guidance. The ranking uses the smallest maximum passenger capacity, then smallest maximum luggage capacity, then policy priority.
+Standard recommendations use [the SMC JSON policy](../src/modules/recommendations/smc_vehicle_recommendation.json). Both requested counts must fit the same configuration. Minimum recommended counts are guidance. Among vehicles with a fitting configuration, the ranking uses the smallest overall seating capacity, then the smallest luggage capacity that fits, then policy priority.
 
 | Fleet | Maximum passengers | Maximum bags |
 | --- | --- | --- |
@@ -17,6 +17,17 @@ Standard recommendations use [the SMC JSON policy](../src/modules/recommendation
 | Toyota Hiace 13 seater Minibus, luggage configuration | 9 | 9 |
 
 Both Hiace configurations resolve to the same catalog vehicle. Vehicles outside the SMC policy still appear in the catalog. The policy applies to recommendation selection.
+
+Larger vehicles use the following maximum passenger and luggage pairs. Each pair describes one configuration.
+
+| Fleet | Maximum passenger and luggage pairs |
+| --- | --- |
+| 15 Seater | 10 passengers with 8 bags, 12 with 6, or 15 with 0 |
+| 18 Seater | 13 passengers with 8 bags, 15 with 6, or 18 with 0 |
+| 23 Seater Coaches | 16 passengers with 10 bags, 20 with 6, or 23 with 0 |
+| 40 Seater Coaches | 21 passengers with 30 bags, or 40 with 0 |
+
+The 15- and 18-seater profiles apply when active, priced catalog entries named `15 Seater` and `18 Seater` are available. The 23-seater uses the lower end of each handwritten luggage range. The overwritten 40-seater row is pending confirmation.
 
 For wheelchair transport, send `wheelchair=true` alongside persons and luggage. Only vehicles with wheelchairCapacity > 0 are eligible; standard requests exclude wheelchair vehicles. The 7-seater wheelchair vehicle carries up to 3 accompanying passengers plus one wheelchair user; the 9-seater carries up to 5 accompanying passengers plus one wheelchair user. On wheelchair requests persons counts accompanying passengers, excluding the wheelchair user, and may be zero. This request flag supports one wheelchair user. Wheelchair bag limits are unconfirmed (null), so requests with luggage cannot recommend these vehicles until capacity is configured. The API does not infer wheelchair transport from passenger count.
 
