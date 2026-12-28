@@ -7,7 +7,7 @@ const prices = { arrival: { catalogId: 1, amount: 80 } };
 const vehicles = [
   { id: 1, name: 'Mercedes E Class', passengerCapacity: 3, luggageCapacity: 2, prices },
   { id: 2, name: 'Large boot', passengerCapacity: 5, luggageCapacity: 10, prices },
-  { id: 3, name: 'Mercedes V-Class (New)', passengerCapacity: 7, luggageCapacity: 7, prices },
+  { id: 3, name: 'Mercedes Vito/Viano', passengerCapacity: 7, luggageCapacity: 6, prices },
   { id: 4, name: 'Toyota Hiace 13 seater Minibus', passengerCapacity: 13, luggageCapacity: 9, prices },
   { id: 5, name: 'Unknown', passengerCapacity: 6, luggageCapacity: null, prices },
   { id: 6, name: 'Unpriced', passengerCapacity: 5, luggageCapacity: 4, prices: {} },

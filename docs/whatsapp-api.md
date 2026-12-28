@@ -133,7 +133,8 @@ Total: SGD {{13}}
 
 {{14}}
 
-For assistance, call +65 8800 6006.
+For assistance, please call or WhatsApp us at +65 8800 6006.
+This chat is for booking notifications only. Please do not reply here.
 ```
 
 Use `5` and `4` as approval samples for `{{7}}` and `{{8}}`. Use `Payment received. Thank you.` for `{{14}}`.

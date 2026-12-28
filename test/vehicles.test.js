@@ -90,13 +90,15 @@ integration('SMC recommendation profiles resolve to the seeded fleet', async () 
   for (const [persons, luggage, name] of [
     [2, 2, 'Mercedes E Class'],
     [3, 3, 'Toyota Alphard / Vellfire'],
+    [5, 5, 'Mercedes Vito/Viano'],
     [7, 7, 'Mercedes V-Class (New)'],
     [9, 9, 'Toyota Hiace 13 seater Minibus'],
     [13, 0, 'Toyota Hiace 13 seater Minibus'],
-    [13, 1, '23 Seater Coaches'],
+    [13, 1, undefined],
     [21, 0, '23 Seater Coaches'],
     [21, 30, '40 Seater Coaches'],
-    [25, 0, '40 Seater Coaches'],
+    [25, 0, undefined],
+    [25, 30, '40 Seater Coaches'],
     [40, 1, undefined],
   ]) {
     const { body } = await request(app).get(`${endpoint}/recommend?persons=${persons}&luggage=${luggage}`).expect(200);

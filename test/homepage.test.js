@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 
-const vehicles = [{ id: 1, name: 'Mercedes V-Class (New)', passengerCapacity: 7, luggageCapacity: 7,
+const vehicles = [{ id: 1, name: 'Mercedes Vito/Viano', passengerCapacity: 7, luggageCapacity: 6,
   prices: { arrival: { catalogId: 12, amount: 80 } } }, { id: 2, name: 'Minibus' }];
 const app = createApp({ logger: { info() {}, error() {} }, vehicleStore: {
   async list() { return vehicles; },
@@ -38,7 +38,7 @@ test('no matches returns a successful empty recommendation', async () => {
 test('vehicle list includes inactive cards without recommending them', async () => {
   const fleet = [
     { id: 1, name: 'Mercedes E Class', status: 'inactive', isActive: false, passengerCapacity: 3, luggageCapacity: 2, prices: { arrival: { amount: 80 } } },
-    { id: 2, name: 'Mercedes V-Class (New)', status: 'active', isActive: true, passengerCapacity: 7, luggageCapacity: 7, prices: { arrival: { amount: 90 } } },
+    { id: 2, name: 'Mercedes E Class', status: 'active', isActive: true, passengerCapacity: 3, luggageCapacity: 2, prices: { arrival: { amount: 90 } } },
   ];
   const mixed = createApp({ logger: { info() {}, error() {} }, vehicleStore: {
     async list({ includeInactive = false } = {}) { return includeInactive ? fleet : fleet.filter(v => v.isActive); },

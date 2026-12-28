@@ -1,244 +1,317 @@
 {
-  "schema_version": "1.0.0",
-  "purpose": "Vehicle recommendation configuration for Singapore MaxiCabs (SMC)",
-  "units": {
-    "passengers": "persons",
-    "luggages": "pieces"
+  "schema_version": "2.0.0",
+  "vehicles": {
+    "e_class": [
+      "Mercedes E Class",
+      "E Class"
+    ],
+    "alphard": [
+      "Toyota Alphard / Vellfire",
+      "Toyota Alphard"
+    ],
+    "viano": [
+      "Mercedes Vito/Viano"
+    ],
+    "v_class": [
+      "Mercedes V-Class (New)",
+      "V Class"
+    ],
+    "seater_13": [
+      "Toyota Hiace 13 seater Minibus",
+      "13 Seater"
+    ],
+    "seater_15": [
+      "15 Seater"
+    ],
+    "seater_18": [
+      "18 Seater"
+    ],
+    "seater_23": [
+      "23 Seater Coaches"
+    ],
+    "seater_40": [
+      "40 Seater Coaches"
+    ]
   },
-  "vehicles": [
+  "rules": [
     {
-      "id": "e_class",
-      "name": "E Class",
-      "capacity": {
-        "minimum_recommended": {
-          "passengers": 1,
-          "luggages": 2
-        },
-        "maximum": {
-          "passengers": 2,
-          "luggages": 2
-        }
-      },
-      "recommendation_priority": 1,
-      "notes": []
+      "passengers": [
+        1,
+        2
+      ],
+      "bags": [
+        0,
+        2
+      ],
+      "vehicle": "e_class"
     },
     {
-      "id": "toyota_alphard",
-      "name": "Toyota Alphard",
-      "capacity": {
-        "minimum_recommended": {
-          "passengers": 3,
-          "luggages": 2
-        },
-        "maximum": {
-          "passengers": 3,
-          "luggages": 3
-        }
-      },
-      "recommendation_priority": 2,
-      "notes": []
+      "passengers": [
+        1,
+        2
+      ],
+      "bags": [
+        3,
+        3
+      ],
+      "vehicle": "alphard"
     },
     {
-      "id": "v_class",
-      "name": "V Class",
-      "capacity": {
-        "minimum_recommended": {
-          "passengers": 4,
-          "luggages": 4
-        },
-        "maximum": {
-          "passengers": 7,
-          "luggages": 7
-        }
-      },
-      "recommendation_priority": 3,
-      "notes": []
+      "passengers": [
+        3,
+        3
+      ],
+      "bags": [
+        0,
+        3
+      ],
+      "vehicle": "alphard"
     },
     {
-      "id": "13_seater_13p_no_luggage",
-      "name": "13 Seater",
-      "variant": "13 passengers, 0 luggage",
-      "capacity": {
-        "minimum_recommended": {
-          "passengers": 7,
-          "luggages": 8
-        },
-        "maximum": {
-          "passengers": 13,
-          "luggages": 0
-        }
-      },
-      "recommendation_priority": 4,
-      "notes": [
-        "The supplied maximum luggage capacity is 0. This vehicle will only match requests with 0 luggage until this value is confirmed."
-      ]
+      "passengers": [
+        4,
+        7
+      ],
+      "bags": [
+        0,
+        3
+      ],
+      "vehicle": "viano"
     },
     {
-      "id": "13_seater_9p_9l",
-      "name": "13 Seater",
-      "variant": "9 passengers, 9 luggage",
-      "capacity": {
-        "minimum_recommended": {
-          "passengers": 7,
-          "luggages": 8
-        },
-        "maximum": {
-          "passengers": 9,
-          "luggages": 9
-        }
-      },
-      "recommendation_priority": 5,
-      "notes": [
-        "The supplied maximum passenger capacity is 9, although the vehicle is named 13 Seater. Confirm whether this is a separate configuration."
-      ]
+      "passengers": [
+        1,
+        7
+      ],
+      "bags": [
+        4,
+        6
+      ],
+      "vehicle": "viano"
     },
     {
-      "id": "15_seater_10p_8l",
-      "name": "15 Seater",
-      "capacity": {
-        "maximum": {
-          "passengers": 10,
-          "luggages": 8
-        }
-      },
-      "recommendation_priority": 15
+      "passengers": [
+        1,
+        7
+      ],
+      "bags": [
+        7,
+        7
+      ],
+      "vehicle": "v_class"
     },
     {
-      "id": "15_seater_12p_6l",
-      "name": "15 Seater",
-      "capacity": {
-        "maximum": {
-          "passengers": 12,
-          "luggages": 6
-        }
-      },
-      "recommendation_priority": 15
+      "passengers": [
+        1,
+        7
+      ],
+      "bags": [
+        8,
+        9
+      ],
+      "vehicle": "seater_13"
     },
     {
-      "id": "15_seater_15p_0l",
-      "name": "15 Seater",
-      "capacity": {
-        "maximum": {
-          "passengers": 15,
-          "luggages": 0
-        }
-      },
-      "recommendation_priority": 15
+      "passengers": [
+        8,
+        9
+      ],
+      "bags": [
+        0,
+        9
+      ],
+      "vehicle": "seater_13"
     },
     {
-      "id": "18_seater_13p_8l",
-      "name": "18 Seater",
-      "capacity": {
-        "maximum": {
-          "passengers": 13,
-          "luggages": 8
-        }
-      },
-      "recommendation_priority": 18
+      "passengers": [
+        10,
+        13
+      ],
+      "bags": [
+        0,
+        0
+      ],
+      "vehicle": "seater_13"
     },
     {
-      "id": "18_seater_15p_6l",
-      "name": "18 Seater",
-      "capacity": {
-        "maximum": {
-          "passengers": 15,
-          "luggages": 6
-        }
-      },
-      "recommendation_priority": 18
+      "passengers": [
+        10,
+        10
+      ],
+      "bags": [
+        1,
+        8
+      ],
+      "vehicle": "seater_15"
     },
     {
-      "id": "18_seater_18p_0l",
-      "name": "18 Seater",
-      "capacity": {
-        "maximum": {
-          "passengers": 18,
-          "luggages": 0
-        }
-      },
-      "recommendation_priority": 18
+      "passengers": [
+        11,
+        12
+      ],
+      "bags": [
+        1,
+        6
+      ],
+      "vehicle": "seater_15"
     },
     {
-      "id": "23_seater_16p_10l",
-      "name": "23 Seater Coaches",
-      "capacity": {
-        "maximum": {
-          "passengers": 16,
-          "luggages": 10
-        }
-      },
-      "recommendation_priority": 23
+      "passengers": [
+        11,
+        12
+      ],
+      "bags": [
+        7,
+        8
+      ],
+      "vehicle": "seater_18"
     },
     {
-      "id": "23_seater_20p_6l",
-      "name": "23 Seater Coaches",
-      "capacity": {
-        "maximum": {
-          "passengers": 20,
-          "luggages": 6
-        }
-      },
-      "recommendation_priority": 23
+      "passengers": [
+        13,
+        13
+      ],
+      "bags": [
+        1,
+        8
+      ],
+      "vehicle": "seater_18"
     },
     {
-      "id": "23_seater_23p_0l",
-      "name": "23 Seater Coaches",
-      "capacity": {
-        "maximum": {
-          "passengers": 23,
-          "luggages": 0
-        }
-      },
-      "recommendation_priority": 23
+      "passengers": [
+        10,
+        13
+      ],
+      "bags": [
+        9,
+        10
+      ],
+      "vehicle": "seater_23"
     },
     {
-      "id": "40_seater_21p_30l",
-      "name": "40 Seater Coaches",
-      "capacity": {
-        "maximum": {
-          "passengers": 21,
-          "luggages": 30
-        }
-      },
-      "recommendation_priority": 40
+      "passengers": [
+        14,
+        15
+      ],
+      "bags": [
+        0,
+        0
+      ],
+      "vehicle": "seater_15"
     },
     {
-      "id": "40_seater_40p_0l",
-      "name": "40 Seater Coaches",
-      "capacity": {
-        "maximum": {
-          "passengers": 40,
-          "luggages": 0
-        }
-      },
-      "recommendation_priority": 40
+      "passengers": [
+        14,
+        15
+      ],
+      "bags": [
+        1,
+        6
+      ],
+      "vehicle": "seater_18"
+    },
+    {
+      "passengers": [
+        14,
+        15
+      ],
+      "bags": [
+        7,
+        10
+      ],
+      "vehicle": "seater_23"
+    },
+    {
+      "passengers": [
+        16,
+        18
+      ],
+      "bags": [
+        0,
+        0
+      ],
+      "vehicle": "seater_18"
+    },
+    {
+      "passengers": [
+        16,
+        16
+      ],
+      "bags": [
+        1,
+        10
+      ],
+      "vehicle": "seater_23"
+    },
+    {
+      "passengers": [
+        17,
+        18
+      ],
+      "bags": [
+        1,
+        6
+      ],
+      "vehicle": "seater_23"
+    },
+    {
+      "passengers": [
+        19,
+        20
+      ],
+      "bags": [
+        0,
+        6
+      ],
+      "vehicle": "seater_23"
+    },
+    {
+      "passengers": [
+        1,
+        9
+      ],
+      "bags": [
+        10,
+        10
+      ],
+      "vehicle": "seater_23"
+    },
+    {
+      "passengers": [
+        21,
+        23
+      ],
+      "bags": [
+        0,
+        0
+      ],
+      "vehicle": "seater_23"
+    },
+    {
+      "passengers": [
+        1,
+        21
+      ],
+      "bags": [
+        30,
+        30
+      ],
+      "vehicle": "seater_40"
+    },
+    {
+      "passengers": [
+        24,
+        40
+      ],
+      "bags": [
+        30,
+        30
+      ],
+      "vehicle": "seater_40"
     }
   ],
-  "recommendation_logic": {
-    "method": "capacity_filter_then_smallest_fit",
-    "input": {
-      "passengers": "integer >= 1",
-      "luggages": "integer >= 0"
-    },
-    "eligibility": {
-      "passenger_condition": "requested_passengers <= vehicle.capacity.maximum.passengers",
-      "luggage_condition": "requested_luggages <= vehicle.capacity.maximum.luggages",
-      "combined_condition": "Both passenger_condition and luggage_condition must be true."
-    },
-    "ranking": [
-      "Filter out vehicles that cannot fit the requested passengers and luggage.",
-      "Among vehicles with a fitting configuration, recommend the vehicle with the smallest overall seating capacity.",
-      "If multiple vehicles have the same passenger capacity, choose the one with the smallest maximum luggage capacity that still fits.",
-      "If there is still a tie, use recommendation_priority in ascending order."
-    ],
-    "no_match": {
-      "status": "no_suitable_vehicle",
-      "message": "No available vehicle matches the selected passenger and luggage count. Please contact the SMC team for assistance."
-    },
-    "important": [
-      "Do not treat minimum_recommended as a hard eligibility limit; it is a guidance value only.",
-      "Maximum passenger and luggage capacities are hard limits.",
-      "A maximum luggage capacity of 0 means the vehicle can carry no luggage according to the supplied data."
-    ]
+  "no_match": {
+    "status": "no_suitable_vehicle",
+    "message": "No available vehicle matches the selected passenger and luggage count. Please contact the SMC team for assistance."
   }
 }

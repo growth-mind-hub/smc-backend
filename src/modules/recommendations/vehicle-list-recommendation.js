@@ -1,24 +1,9 @@
 import { readFileSync } from 'node:fs';
 
 const policy = JSON.parse(readFileSync(new URL('./smc_vehicle_recommendation.json', import.meta.url), 'utf8'));
-const fleetNames = {
-  e_class: ['mercedes e class', 'e class'],
-  toyota_alphard: ['toyota alphard / vellfire', 'toyota alphard'],
-  v_class: ['mercedes v-class (new)', 'v class'],
-  '13_seater_13p_no_luggage': ['toyota hiace 13 seater minibus', '13 seater'],
-  '13_seater_9p_9l': ['toyota hiace 13 seater minibus', '13 seater'],
-};
-
-const profilesByName = new Map();
-for (const profile of policy.vehicles) {
-  for (const name of fleetNames[profile.id] ?? [profile.name.toLowerCase()]) {
-    const profiles = profilesByName.get(name) ?? [];
-    profiles.push({ ...profile.capacity.maximum, priority: profile.recommendation_priority });
-    profilesByName.set(name, profiles);
-  }
-}
-const seatsByName = new Map([...profilesByName].map(([name, profiles]) =>
-  [name, Math.max(...profiles.map(profile => profile.passengers))]));
+const vehicleByName = new Map(Object.entries(policy.vehicles).flatMap(([vehicle, names]) =>
+  names.map(name => [name.toLowerCase(), vehicle])));
+const within = (value, [min, max]) => value >= min && value <= max;
 
 export function parseRequirements(query) {
   const details = [];
@@ -43,27 +28,30 @@ export function parseRequirements(query) {
 export function annotateVehicles(vehicles, requirements) {
   const candidates = [];
   if (requirements) {
+    const match = policy.rules.find(rule => within(requirements.persons, rule.passengers) &&
+      within(requirements.luggage, rule.bags));
     for (const vehicle of vehicles) {
       if (vehicle.status === 'inactive' || vehicle.isActive === false || !Object.keys(vehicle.prices ?? {}).length) { continue; }
       if ((vehicle.wheelchairCapacity > 0) !== Boolean(requirements.wheelchair)) { continue; }
-      const name = vehicle.name?.trim().toLowerCase();
-      const profiles = requirements.wheelchair
-        ? [wheelchairProfile(vehicle, requirements.luggage)]
-        : profilesByName.get(name) ?? [];
-      for (const profile of profiles) {
-        if (profile.passengers >= requirements.persons && profile.luggages >= requirements.luggage) {
-          candidates.push({ ...profile, seats: seatsByName.get(name), id: vehicle.id });
+      if (!requirements.wheelchair) {
+        if (match && vehicleByName.get(vehicle.name?.trim().toLowerCase()) === match.vehicle) {
+          candidates.push({ id: vehicle.id });
         }
+        continue;
+      }
+      const profile = wheelchairProfile(vehicle, requirements.luggage);
+      if (profile.passengers >= requirements.persons && profile.luggages >= requirements.luggage) {
+        candidates.push({ ...profile, id: vehicle.id });
       }
     }
   }
   candidates.sort(requirements?.wheelchair
     ? (a, b) => a.priority - b.priority || a.passengers + a.luggages - b.passengers - b.luggages ||
       a.passengers - b.passengers || a.luggages - b.luggages || a.id - b.id
-    : (a, b) => a.seats - b.seats || a.luggages - b.luggages || a.priority - b.priority || a.id - b.id);
+    : (a, b) => a.id - b.id);
   const best = candidates[0];
   return { data: vehicles.map(vehicle => ({ ...vehicle, recommendation: best?.id === vehicle.id })),
-    ...(requirements && !best ? policy.recommendation_logic.no_match : {}) };
+    ...(requirements && !best ? policy.no_match : {}) };
 }
 function wheelchairProfile(vehicle, luggage) {
   const capacity = Number.isInteger(vehicle.passengerCapacity) ? vehicle.passengerCapacity : -1;
