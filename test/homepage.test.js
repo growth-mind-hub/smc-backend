@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 
-const vehicles = [{ id: 1, name: 'Mercedes Vito/Viano', passengerCapacity: 7, luggageCapacity: 6,
+const vehicles = [{ id: 1, name: 'Mercedes V-Class (New)', passengerCapacity: 7, luggageCapacity: 7,
   prices: { arrival: { catalogId: 12, amount: 80 } } }, { id: 2, name: 'Minibus' }];
 const app = createApp({ logger: { info() {}, error() {} }, vehicleStore: {
   async list() { return vehicles; },

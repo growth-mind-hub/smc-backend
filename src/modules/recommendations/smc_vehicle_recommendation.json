@@ -76,7 +76,7 @@
         0,
         3
       ],
-      "vehicle": "viano"
+      "vehicle": "v_class"
     },
     {
       "passengers": [
@@ -87,7 +87,7 @@
         4,
         6
       ],
-      "vehicle": "viano"
+      "vehicle": "v_class"
     },
     {
       "passengers": [
@@ -98,7 +98,7 @@
         7,
         7
       ],
-      "vehicle": "v_class"
+      "vehicle": "viano"
     },
     {
       "passengers": [

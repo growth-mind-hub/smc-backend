@@ -8,7 +8,7 @@ GET /api/vehicles returns active and inactive vehicles, including their status a
 
 Standard recommendations use the inclusive passenger and bag ranges in [the SMC JSON policy](../src/modules/recommendations/smc_vehicle_recommendation.json). Both counts must match the same row. A single value such as 30 bags matches exactly that count. Requests without a matching row or an active, priced catalog entry for that row return no_suitable_vehicle.
 
-For example, 5 passengers and 5 bags match Vito/Viano. With 30 bags, the 40-seater matches 1?21 or 24?40 passengers. The 15- and 18-seater rules require active, priced catalog entries named 15 Seater and 18 Seater.
+For example, 5 passengers and 5 bags match V-Class. With 7 bags, 1 to 7 passengers match Vito/Viano. With 30 bags, the 40-seater matches 1?21 or 24?40 passengers. The 15- and 18-seater rules require active, priced catalog entries named 15 Seater and 18 Seater.
 
 For wheelchair transport, send `wheelchair=true` alongside persons and luggage. Only vehicles with wheelchairCapacity > 0 are eligible; standard requests exclude wheelchair vehicles. The 7-seater wheelchair vehicle carries up to 3 accompanying passengers plus one wheelchair user; the 9-seater carries up to 5 accompanying passengers plus one wheelchair user. On wheelchair requests persons counts accompanying passengers, excluding the wheelchair user, and may be zero. This request flag supports one wheelchair user. Wheelchair bag limits are unconfirmed (null), so requests with luggage cannot recommend these vehicles until capacity is configured. The API does not infer wheelchair transport from passenger count.
 
@@ -26,7 +26,7 @@ Example (abbreviated vehicle fields):
   "requirements": { "persons": 5, "luggage": 4 },
   "data": [
     { "id": 1, "name": "Mercedes E Class", "recommendation": false },
-    { "id": 4, "name": "Mercedes Vito/Viano", "recommendation": true }
+    { "id": 5, "name": "Mercedes V-Class (New)", "recommendation": true }
   ]
 }
 ~~~

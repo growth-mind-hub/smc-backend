@@ -22,22 +22,20 @@ test('standard recommendations use both request ranges', () => {
   assert.equal(best(2, 2), 1);
   assert.equal(best(2, 3), 3);
   assert.equal(best(3, 3), 3);
-  assert.equal(best(2, 4), 4);
-  assert.equal(best(4, 1), 4);
-  assert.equal(best(7, 7), 5);
+  assert.equal(best(2, 4), 5);
+  assert.equal(best(4, 1), 5);
+  assert.equal(best(7, 7), 4);
 });
-test('Vito/Viano fits five passengers and five bags ahead of the 13-seater', () => {
-  assert.equal(best(5, 5), 4);
-  const withoutVClass = fleet.filter(item => item.id !== 5);
-  assert.equal(best(5, 5, false, withoutVClass), 4);
-  assert.equal(best(5, 7), 5);
+test('five passengers match V-Class with five bags and Vito/Viano with seven bags', () => {
+  assert.equal(best(5, 5), 5);
+  assert.equal(best(5, 7), 4);
 });
 
 test('a missing configured vehicle does not substitute a different vehicle', () => {
   assert.equal(best(3, 0), 3);
-  assert.equal(best(4, 4), 4);
-  assert.equal(best(6, 0), 4);
-  assert.equal(best(6, 0, false, fleet.filter(v => v.id !== 4)), undefined);
+  assert.equal(best(4, 4), 5);
+  assert.equal(best(6, 0), 5);
+  assert.equal(best(6, 0, false, fleet.filter(v => v.id !== 5)), undefined);
 });
 
 test('13-seater supports thirteen without luggage or nine passengers with nine bags', () => {
@@ -77,8 +75,8 @@ test('wheelchair requests use accompanying passenger count and never select stan
 });
 test('inactive or unpriced preferred vehicles are never recommended', () => {
   const unavailable = fleet.map(v => v.id === 5 ? { ...v, status: 'inactive', isActive: false } : v);
-  assert.equal(best(7, 7, false, unavailable), undefined);
-  assert.equal(best(7, 7, false, fleet.map(v => v.id === 5 ? { ...v, prices: {} } : v)), undefined);
+  assert.equal(best(7, 6, false, unavailable), undefined);
+  assert.equal(best(7, 6, false, fleet.map(v => v.id === 5 ? { ...v, prices: {} } : v)), undefined);
 });
 test('wheelchair flag is validated and remains optional for existing callers', () => {
   assert.deepEqual(parseRequirements({ persons: '2', luggage: '3' }).requirements, { persons: 2, luggage: 3 });

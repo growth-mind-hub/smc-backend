@@ -90,8 +90,8 @@ integration('SMC recommendation profiles resolve to the seeded fleet', async () 
   for (const [persons, luggage, name] of [
     [2, 2, 'Mercedes E Class'],
     [3, 3, 'Toyota Alphard / Vellfire'],
-    [5, 5, 'Mercedes Vito/Viano'],
-    [7, 7, 'Mercedes V-Class (New)'],
+    [5, 5, 'Mercedes V-Class (New)'],
+    [7, 7, 'Mercedes Vito/Viano'],
     [9, 9, 'Toyota Hiace 13 seater Minibus'],
     [13, 0, 'Toyota Hiace 13 seater Minibus'],
     [13, 1, undefined],
