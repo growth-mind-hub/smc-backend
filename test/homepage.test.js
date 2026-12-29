@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 
-const vehicles = [{ id: 1, name: 'Mercedes V-Class (New)', passengerCapacity: 7, luggageCapacity: 7,
+const vehicles = [{ id: 1, name: 'Mercedes V-Class', passengerCapacity: 7, luggageCapacity: 7,
   prices: { arrival: { catalogId: 12, amount: 80 } } }, { id: 2, name: 'Minibus' }];
 const app = createApp({ logger: { info() {}, error() {} }, vehicleStore: {
   async list() { return vehicles; },
@@ -12,7 +12,7 @@ const app = createApp({ logger: { info() {}, error() {} }, vehicleStore: {
 test('homepage flow lists vehicles and returns recommended card plus alternatives', async () => {
   assert.deepEqual((await request(app).get('/api/vehicles').expect(200)).body.data.map(({ recommendation: _recommendation, ...vehicle }) => vehicle), vehicles);
   for (const prefix of ['/api', '/api/v1']) {
-    const { body } = await request(app).get(`${prefix}/vehicles/recommend?persons=4&luggage=3`).expect(200);
+    const { body } = await request(app).get(`${prefix}/vehicles/recommend?persons=5&luggage=5`).expect(200);
     assert.equal(body.data[0].recommendation, true);
     assert.equal(body.data[1].recommendation, false);
     assert.equal(body.data[0].prices.arrival.catalogId, 12);

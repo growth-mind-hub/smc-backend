@@ -34,8 +34,9 @@ export function annotateVehicles(vehicles, requirements) {
       if (vehicle.status === 'inactive' || vehicle.isActive === false || !Object.keys(vehicle.prices ?? {}).length) { continue; }
       if ((vehicle.wheelchairCapacity > 0) !== Boolean(requirements.wheelchair)) { continue; }
       if (!requirements.wheelchair) {
-        if (match && vehicleByName.get(vehicle.name?.trim().toLowerCase()) === match.vehicle) {
-          candidates.push({ id: vehicle.id });
+        const vehicleType = vehicleByName.get(vehicle.name?.trim().toLowerCase());
+        if (match && vehicleType && (vehicleType === match.vehicle || vehicleType === match.fallback)) {
+          candidates.push({ id: vehicle.id, priority: vehicleType === match.vehicle ? 0 : 1 });
         }
         continue;
       }
@@ -48,7 +49,7 @@ export function annotateVehicles(vehicles, requirements) {
   candidates.sort(requirements?.wheelchair
     ? (a, b) => a.priority - b.priority || a.passengers + a.luggages - b.passengers - b.luggages ||
       a.passengers - b.passengers || a.luggages - b.luggages || a.id - b.id
-    : (a, b) => a.id - b.id);
+    : (a, b) => a.priority - b.priority || a.id - b.id);
   const best = candidates[0];
   return { data: vehicles.map(vehicle => ({ ...vehicle, recommendation: best?.id === vehicle.id })),
     ...(requirements && !best ? policy.no_match : {}) };
